@@ -1,0 +1,570 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tool tests</title>
+</head>
+<body>
+<!-- Runs each tool alone, with no page and a stand-in database. Local only. -->
+<pre id="out">running</pre>
+<script>
+  // The tests keep their records apart from any collection kept on this address.
+  window.FigureStorageName = "figure-cabinet-tests";
+</script>
+<script src="tools/registry.js"></script>
+<script src="tools/storage.js"></script>
+<script src="tools/browser-storage.js"></script>
+<script src="tools/shared-contract.js"></script>
+<script src="tools/stats-engine.js"></script>
+<script src="tools/value-estimator.js"></script>
+<script src="tools/figure-sizer.js"></script>
+<script src="tools/shelf-planner.js"></script>
+<script src="tools/gallery-wall.js"></script>
+<script src="tools/photo-processor.js"></script>
+<script src="tools/background-remover.js"></script>
+<script src="tools/media-store.js"></script>
+<script src="tools/figure-writer.js"></script>
+<script src="tools/figure-store.js"></script>
+<script>
+(async function () {
+  "use strict";
+  const lines = [];
+  let passed = 0;
+  let failed = 0;
+
+  function check(name, actual, expected) {
+    const a = JSON.stringify(actual);
+    const e = JSON.stringify(expected);
+    if (a === e) {
+      passed += 1;
+    } else {
+      failed += 1;
+      lines.push("FAIL " + name + "\n  expected " + e + "\n  actual   " + a);
+    }
+  }
+  function throws(name, fn) {
+    try {
+      fn();
+      failed += 1;
+      lines.push("FAIL " + name + " (did not throw)");
+    } catch (error) {
+      passed += 1;
+    }
+  }
+
+  try {
+    window.claude = { use: async () => null };
+    const C = window.FigureContract;
+    const T = window.FigureTools;
+    const ids = (list) => list.map((figure) => figure.id);
+
+    // shared-contract: height bands
+    check("band 120", C.bandOf(120), "mini");
+    check("band 120.5", C.bandOf(120.5), "small");
+    check("band 200", C.bandOf(200), "small");
+    check("band 200.1", C.bandOf(200.1), "medium");
+    check("band 300", C.bandOf(300), "medium");
+    check("band 301", C.bandOf(301), "large");
+    check("band null", C.bandOf(null), "unknown");
+
+    // shared-contract: cleaning a record
+    const blank = C.normalizeFigure("x", null);
+    check("blank name falls back to id", blank.name, "x");
+    check("blank status", blank.status, "owned");
+    check("blank height", blank.heightMm, null);
+    check("blank images", blank.images, []);
+    check("height from text", C.normalizeFigure("x", { heightMm: "240" }).heightMm, 240);
+    check("negative height", C.normalizeFigure("x", { heightMm: -5 }).heightMm, null);
+    check("word height", C.normalizeFigure("x", { heightMm: "tall" }).heightMm, null);
+    check("empty height", C.normalizeFigure("x", { heightMm: "" }).heightMm, null);
+    check("script link dropped", C.normalizeFigure("x", { sourceUrl: "javascript:alert(1)" }).sourceUrl, "");
+    check("web link kept", C.normalizeFigure("x", { sourceUrl: "https://a.example/x" }).sourceUrl, "https://a.example/x");
+    check("unknown status", C.normalizeFigure("x", { status: "sold" }).status, "owned");
+    check("example flag needs true", C.normalizeFigure("x", { example: "yes" }).example, false);
+    check(
+      "images",
+      C.normalizeFigure("x", {
+        images: [
+          { id: "0123456789abcdef0123456789abcdef", w: 800, h: 1000 },
+          { src: "../secret.png" },
+          { src: "/abs.png" },
+          { src: "dev/photo-a.svg" },
+          { src: "https://evil.example/a.png" },
+          "junk",
+          null,
+        ],
+      }).images,
+      [
+        { url: "/_blob/0123456789abcdef0123456789abcdef", w: 800, h: 1000, role: "", cutout: false, x: null, y: null, id: "0123456789abcdef0123456789abcdef", src: "" },
+        { url: "dev/photo-a.svg", w: null, h: null, role: "", cutout: false, x: null, y: null, id: "", src: "dev/photo-a.svg" },
+      ]
+    );
+    const roles = C.normalizeFigure("x", {
+      images: [{ id: "aaaaaaaaaaaaaaaa", role: "cutout" }, { id: "bbbbbbbbbbbbbbbb", role: "photo" }, { id: "cccccccccccccccc", role: "poster" }],
+    }).images;
+    check("picture roles", roles.map((picture) => picture.role + ":" + picture.cutout), ["cutout:true", "photo:false", ":false"]);
+    const placed = C.normalizeFigure("x", { images: [{ id: "aaaaaaaaaaaaaaaa", role: "cutout", x: 0, y: 101 }, { id: "bbbbbbbbbbbbbbbb", role: "cutout", x: -3, y: 1.5 }] }).images;
+    check("where a cutout sits in its photo", placed.map((picture) => [picture.x, picture.y]), [[0, 101], [null, null]]);
+    check(
+      "a cutout's place is saved, also at the photo's very corner",
+      C.figureDoc({ name: "A", images: [{ id: "aaaaaaaaaaaaaaaa", w: 5, h: 6, role: "cutout", x: 0, y: 101 }] }).images,
+      [{ id: "aaaaaaaaaaaaaaaa", w: 5, h: 6, role: "cutout", x: 0, y: 101 }]
+    );
+
+    // shared-contract: building records to save
+    check("no name, no record", C.figureDoc({ character: "A" }), null);
+    check(
+      "record keeps only what is filled in",
+      C.figureDoc({
+        name: " Aurora ",
+        character: "Aurora",
+        work: "",
+        heightMm: "245",
+        widthMm: "",
+        listPrice: { amount: "19800", currency: "jpy" },
+        status: "wishlist",
+        images: [{ id: "aaaaaaaaaaaaaaaa", w: 600, h: 900, role: "cutout" }, { src: "../x.png" }],
+        sourceUrl: "ftp://nope",
+        addedAt: "2026-11-24",
+        example: false,
+      }),
+      {
+        name: "Aurora",
+        character: "Aurora",
+        heightMm: 245,
+        listPrice: { amount: 19800, currency: "JPY" },
+        status: "wishlist",
+        images: [{ id: "aaaaaaaaaaaaaaaa", w: 600, h: 900, role: "cutout" }],
+        addedAt: "2026-11-24",
+      }
+    );
+    const round = C.normalizeFigure("a", C.figureDoc(C.normalizeFigure("a", { name: "A", heightMm: 100, images: [{ id: "aaaaaaaaaaaaaaaa", w: 1, h: 2, role: "photo" }] })));
+    check("record survives a round trip", [round.name, round.heightMm, round.images[0].url, round.images[0].role], ["A", 100, "/_blob/aaaaaaaaaaaaaaaa", "photo"]);
+    check("empty details, no record", C.detailsDoc({ how: "", notes: "  " }), null);
+    check("details record", C.detailsDoc({ how: "gift", date: "2026-11-01", pricePaid: { amount: "", currency: "JPY" }, notes: "x" }), { how: "gift", date: "2026-11-01", notes: "x" });
+    const made = [C.makeId(1795500000000), C.makeId(1795500000000)];
+    check("new id shape", /^f-[a-z0-9]+-[a-z0-9]{5}$/.test(made[0]), true);
+    check("new ids differ", made[0] === made[1], false);
+    check("price", C.normalizeFigure("x", { listPrice: { amount: "19800", currency: "jpy" } }).listPrice, { amount: 19800, currency: "JPY" });
+    check("bad currency", C.normalizeFigure("x", { listPrice: { amount: 5, currency: "DOLLARS" } }).listPrice, { amount: 5, currency: "" });
+    check("no amount", C.normalizeFigure("x", { listPrice: { currency: "JPY" } }).listPrice, null);
+    check("details", C.normalizeDetails({ how: "stolen", pricePaid: { amount: 1 } }), { how: "", date: "", from: "", pricePaid: { amount: 1, currency: "" }, notes: "" });
+    check("tool form matches", T.run("shared-contract", { id: "y", data: { name: " Y " } }).name, "Y");
+
+    const figures = [
+      C.normalizeFigure("a", { name: "Aurora 1/7", character: "Aurora", work: "Starfall", brand: "Lumen", heightMm: 245, addedAt: "2026-11-12" }),
+      C.normalizeFigure("b", { name: "Chibi Aurora", character: "Aurora", work: "Starfall", brand: "Pocket", heightMm: 100, addedAt: "2026-11-10" }),
+      C.normalizeFigure("c", { name: "Noir 1/4", character: "Noir", work: "Clockwork", brand: "Atelier", heightMm: 420, addedAt: "2026-10-01" }),
+      C.normalizeFigure("d", { name: "Keychain", addedAt: "2026-08-02" }),
+      C.normalizeFigure("e", { name: "Vega", character: "Vega", work: "starfall", brand: "Lumen", heightMm: 175, addedAt: "2026-11-15" }),
+    ];
+
+    // stats-engine
+    const stats = T.run("stats-engine", { figures });
+    check("stats count", stats.count, 5);
+    check("stats measured", stats.measured, 4);
+    check("stats median", stats.medianMm, 210);
+    check("stats tallest", stats.tallest.id, "c");
+    check("stats shortest", stats.shortest.id, "b");
+    check("stats bands", stats.bands.map((band) => band.key + ":" + band.count), ["mini:1", "small:1", "medium:1", "large:1", "unknown:1"]);
+    const none = T.run("stats-engine", { figures: [] });
+    check("stats empty", [none.count, none.medianMm, none.tallest], [0, null, null]);
+    check("stats odd median", T.run("stats-engine", { figures: figures.slice(0, 3) }).medianMm, 245);
+
+    // value-estimator
+    const worthFigures = [
+      C.normalizeFigure("p1", { name: "A", listPrice: { amount: 1000, currency: "CNY" } }),
+      C.normalizeFigure("p2", { name: "B", listPrice: { amount: 10000, currency: "JPY" } }),
+      C.normalizeFigure("p3", { name: "C" }),
+      C.normalizeFigure("p4", { name: "D", status: "preordered", listPrice: { amount: 500, currency: "CNY" } }),
+      C.normalizeFigure("p5", { name: "E", status: "wishlist", listPrice: { amount: 300, currency: "CNY" } }),
+      C.normalizeFigure("p6", { name: "F", listPrice: { amount: 50, currency: "XYZ" } }),
+    ];
+    const worthPaid = new Map([["p2", C.normalizeDetails({ pricePaid: { amount: 400, currency: "CNY" } })]]);
+    const worthPlain = T.run("value-estimator", { figures: worthFigures, rates: { JPY: 0.05 } });
+    check("value total, list prices", worthPlain.total, 2000);
+    check("value counts", [worthPlain.count, worthPlain.priced, worthPlain.paid, worthPlain.unpriced], [5, 3, 0, 2]);
+    check("value by status", [worthPlain.owned.value, worthPlain.preordered.value, worthPlain.wishlist.value], [1500, 500, 300]);
+    check("value: rates used and missing", [worthPlain.converted, worthPlain.unconverted], [[{ currency: "JPY", rate: 0.05 }], ["XYZ"]]);
+    const worthMine = T.run("value-estimator", { figures: worthFigures, details: worthPaid, rates: { JPY: 0.05 }, assumed: 100 });
+    check("value: price paid wins, unpriced assumed", [worthMine.total, worthMine.paid, worthMine.assumedTotal], [2100, 1, 200]);
+    check(
+      "value: a paid price that cannot be converted falls back to the list price",
+      T.run("value-estimator", {
+        figures: worthFigures.slice(0, 1),
+        details: new Map([["p1", C.normalizeDetails({ pricePaid: { amount: 9, currency: "XYZ" } })]]),
+      }).total,
+      1000
+    );
+    check(
+      "value: the unpriced figures are named, with the reason",
+      worthPlain.unpricedFigures,
+      [{ id: "p3", reason: "none" }, { id: "p6", reason: "rate" }]
+    );
+    const worthWish = T.run("value-estimator", {
+      figures: [
+        C.normalizeFigure("w1", { name: "A", status: "wishlist" }),
+        C.normalizeFigure("w2", { name: "B", status: "preordered" }),
+        C.normalizeFigure("w3", { name: "C", listPrice: { amount: 10, currency: "CNY" } }),
+        C.normalizeFigure("w4", { name: "D" }),
+      ],
+      details: new Map([
+        ["w2", C.normalizeDetails({ pricePaid: { amount: 5, currency: "XYZ" } })],
+        ["w4", C.normalizeDetails({ pricePaid: { amount: 70, currency: "CNY" } })],
+      ]),
+    });
+    check(
+      "value: a wish-list figure is not named, and a paid price counts as a price",
+      [worthWish.unpricedFigures, worthWish.unpriced, worthWish.wishlist.unpriced, worthWish.total],
+      [[{ id: "w2", reason: "rate" }], 1, 1, 80]
+    );
+    check(
+      "value: a figure priced in another currency is named, with its price and what it came to",
+      worthPlain.convertedFigures,
+      [{ id: "p2", source: "list", amount: 10000, currency: "JPY", value: 500 }]
+    );
+    check("value: a price paid in the wanted currency is not a converted one", worthMine.convertedFigures, []);
+    const worthYen = T.run("value-estimator", {
+      figures: [
+        C.normalizeFigure("y1", { name: "A", listPrice: { amount: 100, currency: "CNY" } }),
+        C.normalizeFigure("y2", { name: "B", status: "wishlist", listPrice: { amount: 3000, currency: "JPY" } }),
+        C.normalizeFigure("y3", { name: "C", status: "preordered", listPrice: { amount: 20, currency: "USD" } }),
+      ],
+      details: new Map([["y1", C.normalizeDetails({ pricePaid: { amount: 2000, currency: "JPY" } })]]),
+      rates: { JPY: 0.05, USD: 7 },
+    });
+    check(
+      "value: converted prices paid and pre-ordered are named, a wish-list one is not",
+      worthYen.convertedFigures,
+      [
+        { id: "y1", source: "paid", amount: 2000, currency: "JPY", value: 100 },
+        { id: "y3", source: "list", amount: 20, currency: "USD", value: 140 },
+      ]
+    );
+    const worthNone = T.run("value-estimator", {});
+    check("value: worthNone to add up", [worthNone.total, worthNone.count, worthNone.currency], [0, 0, "CNY"]);
+    check("value: nobody named when there is nothing", [worthNone.unpricedFigures, worthNone.convertedFigures], [[], []]);
+    check(
+      "value settings are cleaned",
+      C.normalizeValueSettings({ rates: { JPY: "0.042", usd: 7, EUR: -1, GBP: 8.7 }, ratesDate: "2026-11-24", assumed: "100" }),
+      { rates: { JPY: 0.042, GBP: 8.7 }, ratesDate: "2026-11-24", assumed: 100 }
+    );
+    check("value settings, none", C.normalizeValueSettings(null), { rates: {}, ratesDate: "", assumed: null });
+
+    // figure-sizer
+    const sizeFigures = [
+      C.normalizeFigure("s1", { name: "A", heightMm: 200, images: [{ id: "aaaaaaaa", w: 100, h: 200, role: "cutout" }] }),
+      C.normalizeFigure("s2", { name: "B", heightMm: 200, widthMm: 150, depthMm: 90, images: [{ id: "bbbbbbbb", w: 100, h: 200, role: "cutout" }] }),
+      C.normalizeFigure("s3", { name: "C", heightMm: 200, widthMm: 60, images: [{ id: "cccccccc", w: 100, h: 200, role: "cutout" }] }),
+      C.normalizeFigure("s4", { name: "D 毛绒玩偶", heightMm: 100 }),
+      C.normalizeFigure("s5", { name: "E" }),
+      C.normalizeFigure("s6", { name: "F", heightMm: 200, images: [{ id: "ffffffff", w: 100, h: 200, role: "cutout" }] }),
+    ];
+    const sizeShapes = new Map([
+      ["s1", { aspect: 0.6, base: 0.7 }],
+      ["s3", { aspect: 0.5, base: 0.95 }],
+      ["s6", { aspect: 0.5, base: 0.2 }],
+    ]);
+    const sized = T.run("figure-sizer", { figures: sizeFigures, shapes: sizeShapes });
+    const sizeRow = (one) => [one.heightMm, one.widthMm, one.depthMm, one.heightFrom, one.widthFrom, one.depthFrom];
+    check("size: width and depth read off the cutout's outline", sizeRow(sized[0]), [200, 120, 140, "recorded", "picture", "picture"]);
+    check("size: recorded width and depth are used", sizeRow(sized[1]), [200, 150, 90, "recorded", "recorded", "recorded"]);
+    check("size: a recorded width smaller than the picture gives way, and a wide base is held to four fifths of the height", sizeRow(sized[2]), [200, 100, 160, "recorded", "picture", "picture"]);
+    check("size: a plush toy without a picture", [sizeRow(sized[3]), sized[3].plush], [[100, 60, 70, "recorded", "guess", "guess"], true]);
+    check("size: nothing recorded at all", sizeRow(sized[4]), [180, 108, 90, "guess", "guess", "guess"]);
+    check("size: a cutout that shows no base counts at half its height", sizeRow(sized[5]), [200, 100, 100, "recorded", "picture", "guess"]);
+    check("size: without outlines the record's picture size is used", sizeRow(T.run("figure-sizer", { figures: sizeFigures })[0]), [200, 100, 100, "recorded", "picture", "guess"]);
+    check("size: nothing in, nothing out", T.run("figure-sizer", {}), []);
+
+    // shelf-planner
+    const P = (id, widthMm, heightMm, depthMm, group) => ({ id, widthMm, heightMm, depthMm, group });
+    const planItems = [P("a", 300, 400, 200, "x"), P("b", 200, 300, 150, "y"), P("c", 200, 200, 100, "x"), P("d", 100, 100, 80, "y")];
+    const shelfIds = (plan) => plan.units.map((unit) => unit.shelves.map((shelf) => shelf.items.map((item) => item.id)));
+    const fixed = T.run("shelf-planner", { items: planItems, settings: { widthMm: 600 } });
+    check("plan: figures packed by height", shelfIds(fixed), [[["a", "b"], ["c", "d"]]]);
+    check(
+      "plan: sizes of the unit",
+      [fixed.widthMm, fixed.depthMm, fixed.heightMm, fixed.shelfCount, fixed.count, fixed.auto],
+      [600, 240, 734, 2, 4, false]
+    );
+    check("plan: clear height of each shelf, bottom up", fixed.units[0].shelves.map((shelf) => shelf.clearMm), [440, 240]);
+    check("plan: each row stands in the middle of its shelf", fixed.units[0].shelves.map((shelf) => shelf.items.map((item) => item.xMm)), [[40, 360], [140, 360]]);
+    check("plan: room left, shelf front needed, and the depth without the deepest", [fixed.spareMm, fixed.frontMm, fixed.deepestId, fixed.nextDepthMm], [280, 880, "a", 190]);
+    const narrowest = T.run("shelf-planner", { items: planItems });
+    check("plan: with no width given, the narrowest that fits one unit", [narrowest.widthMm, narrowest.units.length, narrowest.auto], [600, 1, true]);
+    const low = T.run("shelf-planner", { items: planItems, settings: { maxHeightMm: 500 } });
+    check("plan: a low ceiling makes it wider", [low.widthMm, low.units.length, low.heightMm, low.tooTall], [900, 1, 476, false]);
+    const split = T.run("shelf-planner", { items: planItems, settings: { widthMm: 600, maxHeightMm: 500 } });
+    check("plan: a given width under a low ceiling splits into units", [split.units.length, split.units.map((unit) => unit.heightMm), split.tooTall], [2, [476, 276], false]);
+    const evened = T.run("shelf-planner", {
+      items: [P("e1", 500, 360, 100, ""), P("e2", 500, 260, 100, ""), P("e3", 500, 260, 100, "")],
+      settings: { widthMm: 600, maxHeightMm: 800 },
+    });
+    check("plan: several units are evened out, the tallest first", [evened.units.map((unit) => unit.heightMm), shelfIds(evened)], [[654, 436], [[["e2"], ["e3"]], [["e1"]]]]);
+    check("plan: groups kept together", shelfIds(T.run("shelf-planner", { items: planItems, settings: { widthMm: 600, order: "group" } })), [[["a", "c"], ["b", "d"]]]);
+    const cramped = T.run("shelf-planner", { items: planItems, settings: { widthMm: 250, maxHeightMm: 300 } });
+    check("plan: a figure wider than the shelf and taller than allowed is reported", [cramped.tooWide, cramped.tooTall, cramped.shelfCount], [["a"], true, 4]);
+    const nothing = T.run("shelf-planner", {});
+    check("plan: nothing to place", [nothing.count, nothing.units, nothing.widthMm, nothing.auto], [0, [], 0, true]);
+
+    // photo-processor: the outline of a cutout
+    const outline = document.createElement("canvas");
+    outline.width = 40;
+    outline.height = 100;
+    const outlinePen = outline.getContext("2d");
+    outlinePen.fillStyle = "#336699";
+    outlinePen.fillRect(15, 10, 10, 70); // the body
+    outlinePen.fillRect(5, 80, 30, 10); // the base
+    check("outline: width and foot as shares of the height", T.run("photo-processor", { action: "silhouette", canvas: outline }), { aspect: 0.375, base: 0.375 });
+    outlinePen.fillRect(0, 0, 40, 100);
+    check("outline: none for a picture with no see-through part", T.run("photo-processor", { action: "silhouette", canvas: outline }), null);
+    outlinePen.clearRect(0, 0, 40, 100);
+    check("outline: none for an empty picture", T.run("photo-processor", { action: "silhouette", canvas: outline }), null);
+
+    // gallery-wall
+    const byWork = T.run("gallery-wall", { figures, groupBy: "work", sortBy: "height-desc", locale: "en" });
+    check("wall total", byWork.total, 5);
+    check("wall groups, unnamed last", byWork.groups.map((group) => group.label), ["Clockwork", "Starfall", ""]);
+    check("wall merges case", ids(byWork.groups[1].figures), ["a", "e", "b"]);
+    check("wall asc, unknown last", ids(T.run("gallery-wall", { figures, groupBy: "none", sortBy: "height-asc" }).groups[0].figures), ["b", "e", "a", "c", "d"]);
+    check("wall desc, unknown last", ids(T.run("gallery-wall", { figures, groupBy: "none", sortBy: "height-desc" }).groups[0].figures), ["c", "a", "e", "b", "d"]);
+    check("wall newest", ids(T.run("gallery-wall", { figures, groupBy: "none", sortBy: "newest" }).groups[0].figures), ["e", "a", "b", "c", "d"]);
+    check("wall search", ids(T.run("gallery-wall", { figures, groupBy: "none", query: "  AURORA " }).groups[0].figures), ["a", "b"]);
+    check("wall band", ids(T.run("gallery-wall", { figures, groupBy: "none", band: "large" }).groups[0].figures), ["c"]);
+    check("wall brand groups", T.run("gallery-wall", { figures, groupBy: "brand", locale: "en" }).groups.map((group) => group.label + ":" + group.figures.length), ["Atelier:1", "Lumen:2", "Pocket:1", ":1"]);
+    check("wall no match", T.run("gallery-wall", { figures, groupBy: "none", query: "zzz" }), { total: 0, groups: [] });
+    check("wall leaves input alone", ids(figures), ["a", "b", "c", "d", "e"]);
+    const numbered = [C.normalizeFigure("n10", { name: "Figure 10" }), C.normalizeFigure("n2", { name: "Figure 2" })];
+    check("wall natural name order", ids(T.run("gallery-wall", { figures: numbered, groupBy: "none", sortBy: "name", locale: "en" }).groups[0].figures), ["n2", "n10"]);
+
+    // background-remover and photo-processor, on drawn pictures. These use the
+    // colour way alone, so they give the same answer with or without the model.
+    const draw = (width, height, paint) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      paint(canvas.getContext("2d"));
+      return canvas;
+    };
+    const blob = (context) => {
+      context.fillStyle = "#c2452d";
+      context.beginPath();
+      context.ellipse(120, 170, 55, 110, 0, 0, 7);
+      context.fill();
+    };
+    const pixelsOf = (canvas) => T.run("photo-processor", { action: "pixels", canvas });
+    const plain = draw(240, 320, (context) => {
+      context.fillStyle = "#f4f4f6";
+      context.fillRect(0, 0, 240, 320);
+      blob(context);
+    });
+    const cutPlain = await T.run("background-remover", { image: pixelsOf(plain), engine: "backdrop" });
+    check("plain backdrop: figure found", [cutPlain.ok, cutPlain.engine], [true, "backdrop"]);
+    check("plain backdrop: figure kept, backdrop dropped", [cutPlain.alpha[170 * 240 + 120], cutPlain.alpha[8 * 240 + 8]], [255, 0]);
+    check("plain backdrop: about the figure's share", cutPlain.coverage > 0.22 && cutPlain.coverage < 0.27, true);
+    const trimmed = T.run("photo-processor", { action: "compose", canvas: plain, alpha: cutPlain.alpha });
+    check(
+      "cutout trimmed to the figure",
+      [Math.abs(trimmed.box.x - 65) <= 3, Math.abs(trimmed.box.y - 60) <= 3, Math.abs(trimmed.width - 110) <= 5, Math.abs(trimmed.height - 220) <= 5],
+      [true, true, true, true]
+    );
+    const corner = trimmed.canvas.getContext("2d").getImageData(0, 0, 1, 1).data;
+    check("cutout corner is see-through", corner[3], 0);
+
+    let seed = 5;
+    const random = () => {
+      seed = (seed * 1103515245 + 12345) % 2147483648;
+      return seed / 2147483648;
+    };
+    const busy = draw(240, 320, (context) => {
+      for (let n = 0; n < 160; n += 1) {
+        context.fillStyle = "rgb(" + Math.floor(random() * 255) + "," + Math.floor(random() * 255) + "," + Math.floor(random() * 255) + ")";
+        context.fillRect(random() * 240 - 20, random() * 320 - 20, 20 + random() * 60, 20 + random() * 60);
+      }
+      blob(context);
+    });
+    const cutBusy = await T.run("background-remover", { image: pixelsOf(busy), engine: "backdrop" });
+    check("busy backdrop: says so instead of guessing", [cutBusy.ok, cutBusy.reason], [false, "busy"]);
+
+    const clear = draw(240, 320, blob);
+    const cutClear = await T.run("background-remover", { image: pixelsOf(clear), engine: "backdrop" });
+    check("see-through picture is used as it is", [cutClear.ok, cutClear.engine, cutClear.alpha[8 * 240 + 8], cutClear.alpha[170 * 240 + 120]], [true, "own", 0, 255]);
+
+    const flat = draw(240, 320, (context) => {
+      context.fillStyle = "#f4f4f6";
+      context.fillRect(0, 0, 240, 320);
+    });
+    const cutFlat = await T.run("background-remover", { image: pixelsOf(flat), engine: "backdrop" });
+    check("empty picture: nothing to cut", [cutFlat.ok, cutFlat.reason], [false, "empty"]);
+
+    const packed = await T.run("photo-processor", { action: "encode", canvas: trimmed.canvas, kind: "cutout" });
+    check("cutout file keeps transparency", ["image/webp", "image/png"].includes(packed.blob.type), true);
+    const packedPhoto = await T.run("photo-processor", { action: "encode", canvas: plain, kind: "photo" });
+    check("photo file", [packedPhoto.blob.type, packedPhoto.width, packedPhoto.height], ["image/jpeg", 240, 320]);
+
+    // touching up by hand: a ring on a grey backdrop, cut out as a solid disc,
+    // the way the model leaves the scene inside a ring
+    const ringPhoto = draw(300, 300, (context) => {
+      context.fillStyle = "#8d949c";
+      context.fillRect(0, 0, 300, 300);
+      context.strokeStyle = "#c79a2b";
+      context.lineWidth = 26;
+      context.beginPath();
+      context.arc(150, 150, 100, 0, 7);
+      context.stroke();
+    });
+    const ringPixels = pixelsOf(ringPhoto);
+    const disc = new Uint8ClampedArray(300 * 300);
+    for (let y = 0; y < 300; y += 1) {
+      for (let x = 0; x < 300; x += 1) if (Math.hypot(x - 150, y - 150) <= 113) disc[y * 300 + x] = 255;
+    }
+    const swept = new Uint8ClampedArray(disc);
+    T.run("photo-processor", { action: "stroke", alpha: swept, width: 300, height: 300, photo: ringPixels, start: { x: 150, y: 150 }, from: { x: 150, y: 150 }, to: { x: 250, y: 150 }, radius: 20, mode: "match" });
+    check(
+      "the background brush clears the scene inside the ring and spares the ring it runs over",
+      [swept[150 * 300 + 150], swept[150 * 300 + 200], swept[150 * 300 + 250], swept[100 * 300 + 150]],
+      [0, 0, 255, 255]
+    );
+    const wiped = new Uint8ClampedArray(disc);
+    T.run("photo-processor", { action: "stroke", alpha: wiped, width: 300, height: 300, from: { x: 150, y: 150 }, to: { x: 250, y: 150 }, radius: 20, mode: "erase" });
+    check("the plain eraser takes the ring too", [wiped[150 * 300 + 200], wiped[150 * 300 + 250]], [0, 0]);
+    const onRing = new Uint8ClampedArray(disc);
+    T.run("photo-processor", { action: "stroke", alpha: onRing, width: 300, height: 300, photo: ringPixels, start: { x: 50, y: 150 }, from: { x: 50, y: 150 }, to: { x: 100, y: 150 }, radius: 20, mode: "match" });
+    check("started on the ring, the background brush takes the ring and spares the scene", [onRing[150 * 300 + 50], onRing[150 * 300 + 100]], [0, 255]);
+
+    const sheet = new Uint8ClampedArray(40 * 30).fill(255);
+    const erased = T.run("photo-processor", { action: "stroke", alpha: sheet, width: 40, height: 30, from: { x: 10, y: 15 }, to: { x: 30, y: 15 }, radius: 4, mode: "erase" });
+    check("the eraser clears along its path", [sheet[15 * 40 + 10], sheet[15 * 40 + 20], sheet[15 * 40 + 30], sheet[5 * 40 + 20], sheet[15 * 40 + 37]], [0, 0, 0, 255, 255]);
+    check("the eraser reports what it touched", erased, { x: 6, y: 11, width: 29, height: 9 });
+    T.run("photo-processor", { action: "stroke", alpha: sheet, width: 40, height: 30, from: { x: 20, y: 15 }, radius: 3, mode: "restore" });
+    check("the restore brush fills again", [sheet[15 * 40 + 20], sheet[15 * 40 + 10]], [255, 0]);
+    check("bounds of a mask, with room", T.run("photo-processor", { action: "bounds", alpha: disc, width: 300, height: 300, room: 0.1 }), { x: 14, y: 14, width: 273, height: 273 });
+    check("bounds of an empty mask", T.run("photo-processor", { action: "bounds", alpha: new Uint8ClampedArray(100), width: 10, height: 10 }), null);
+    const back = T.run("photo-processor", { action: "place", canvas: trimmed.canvas, x: trimmed.box.x, y: trimmed.box.y, width: 240, height: 320 });
+    check("a stored cutout goes back where it sat", [back.length, back[170 * 240 + 120], back[8 * 240 + 8]], [240 * 320, 255, 0]);
+    const corner4 = T.run("photo-processor", { action: "pixels", canvas: clear, region: { x: 0, y: 0, width: 2, height: 2 }, opaque: true }).data;
+    check("see-through pixels are set on white for a plain photo", Array.from(corner4.slice(0, 4)), [255, 255, 255, 255]);
+
+    // figure-writer and media-store, against a stand-in for the hosting
+    const calls = [];
+    let failWith = null;
+    const fakeDb = {
+      doc: (path) => ({
+        set: async (data) => {
+          if (failWith) throw failWith;
+          calls.push(["set", path, data]);
+        },
+        delete: async () => {
+          calls.push(["delete", path]);
+        },
+      }),
+    };
+    const fakeAssets = {
+      upload: async (file) => {
+        if (failWith) throw failWith;
+        return { id: "a".repeat(32), url: "/_blob/x", sizeBytes: file.size, contentType: file.type };
+      },
+      delete: async () => ({ deleted: true }),
+    };
+    window.claude = { use: async (name) => ({ db: fakeDb, assets: fakeAssets }[name] || null) };
+    const codeOf = async (work) => {
+      try {
+        await work();
+        return "no error";
+      } catch (error) {
+        return error.code || String(error);
+      }
+    };
+    await T.run("figure-writer", { action: "save", id: "f-1", figure: { name: "A", heightMm: "100" }, details: { how: "gift" } });
+    check("save writes both records", calls, [["set", "figures/f-1", { name: "A", heightMm: 100, status: "owned" }], ["set", "private/f-1", { how: "gift" }]]);
+    calls.length = 0;
+    await T.run("figure-writer", { action: "save", id: "f-1", figure: { name: "A" }, details: {} });
+    check("save with no details clears the private record", calls.map((call) => call[0] + " " + call[1]), ["set figures/f-1", "delete private/f-1"]);
+    calls.length = 0;
+    await T.run("figure-writer", { action: "remove", id: "f-1" });
+    check("remove deletes both records", calls, [["delete", "figures/f-1"], ["delete", "private/f-1"]]);
+    check("save refuses a figure with no name", await codeOf(() => T.run("figure-writer", { action: "save", id: "f-2", figure: {}, details: {} })), "invalid");
+    check("save refuses a bad id", await codeOf(() => T.run("figure-writer", { action: "save", id: "a/b", figure: { name: "A" } })), "invalid");
+    failWith = { code: "quota_exceeded" };
+    check("a full database is reported", await codeOf(() => T.run("figure-writer", { action: "save", id: "f-3", figure: { name: "A" } })), "full");
+    failWith = { code: "too_large" };
+    check("a picture too large is reported", await codeOf(() => T.run("media-store", { action: "upload", blob: packed.blob })), "too_large");
+    failWith = null;
+    check("upload returns the lasting id", (await T.run("media-store", { action: "upload", blob: packed.blob })).id, "a".repeat(32));
+    check("storage is available", await T.run("media-store", { action: "available" }), true);
+    window.claude = { use: async () => null };
+    check("no storage for a visitor", await T.run("media-store", { action: "available" }), false);
+    check("no saving for a visitor", await codeOf(() => T.run("figure-writer", { action: "save", id: "f-4", figure: { name: "A" } })), "unavailable");
+
+    // the storage switch
+    const S = window.FigureStorage;
+    check("inside Claude: the place, and where a stored picture is shown", [S.kind(), S.pictureUrl("abc12345"), T.run("storage", {})], ["claude", "/_blob/abc12345", { kind: "claude" }]);
+    throws("a place to keep things must offer use and pictureUrl", () => S.offer("broken", { use() {} }));
+
+    // browser-storage: the same things, kept in this browser. No timers here:
+    // a page in the background holds them back.
+    const tick = () =>
+      new Promise((resolve) => {
+        const channel = new MessageChannel();
+        channel.port1.onmessage = () => resolve();
+        channel.port2.postMessage(0);
+      });
+    const until = async (test) => {
+      for (let turn = 0; turn < 5000 && !test(); turn += 1) await tick();
+      return Boolean(test());
+    };
+    delete window.claude;
+    await new Promise((resolve) => {
+      const gone = indexedDB.deleteDatabase("figure-cabinet-tests");
+      gone.onsuccess = gone.onerror = gone.onblocked = () => resolve();
+    });
+    check("outside Claude the browser's own storage takes over", [S.kind(), S.pictureUrl("abc12345")], ["browser", ""]);
+    const local = await S.use("db");
+    const seen = [];
+    const stopSeeing = local.collection("figures").limit(1000).onSnapshot((snap) => seen.push(snap.docs.map((doc) => doc.id)));
+    await T.run("figure-writer", { action: "save", id: "f-b1", figure: { name: "Local", heightMm: 120 }, details: { notes: "mine" } });
+    await T.run("figure-writer", { action: "save", id: "f-b2", figure: { name: "Second" }, details: {} });
+    check("browser: every change is told to whoever watches", seen, [[], ["f-b1"], ["f-b1", "f-b2"]]);
+    const kept = await T.run("media-store", { action: "upload", blob: packed.blob });
+    const shown = C.normalizeFigure("f-b1", { name: "Local", images: [{ id: kept.id, w: 10, h: 10, role: "cutout" }] }).images[0].url;
+    check("browser: a stored picture gets an id and an address the page can show", [/^[0-9a-f]{32}$/.test(kept.id), shown.startsWith("blob:"), shown === S.pictureUrl(kept.id)], [true, true, true]);
+    check("browser: how much is kept", await T.run("browser-storage", { action: "usage" }), { documents: 3, pictures: 1, bytes: packed.blob.size });
+    let latest = null;
+    const states = [];
+    const reading = T.run("figure-store", { onData: (data) => { latest = data; }, onState: (state) => states.push(state) });
+    await until(() => latest && latest.figuresLoaded && latest.details.size === 1);
+    check(
+      "browser: the reader finds the records and the private details",
+      [latest.figures.map((figure) => [figure.id, figure.name, figure.heightMm]), latest.details.get("f-b1").notes, states],
+      [[["f-b1", "Local", 120], ["f-b2", "Second", null]], "mine", ["loading", "ready"]]
+    );
+    reading.stop();
+    await T.run("media-store", { action: "remove", id: kept.id });
+    await T.run("figure-writer", { action: "remove", id: "f-b1" });
+    check("browser: a removed picture and record are gone", [S.pictureUrl(kept.id), seen[seen.length - 1], (await T.run("browser-storage", { action: "usage" })).documents], ["", ["f-b2"], 1]);
+    stopSeeing();
+    const me = await S.use("user");
+    check("browser: the collection is the viewer's own", [await me.isOwner(), await me.canEdit(), typeof (await S.use("downloads")).save], [true, true, "function"]);
+    check("browser: storage is available", await T.run("media-store", { action: "available" }), true);
+    window.claude = { use: async () => null };
+
+    // registry
+    check(
+      "tool list",
+      T.list().map((tool) => tool.name),
+      ["background-remover", "browser-storage", "figure-sizer", "figure-store", "figure-writer", "gallery-wall", "media-store", "photo-processor", "shared-contract", "shelf-planner", "stats-engine", "storage", "value-estimator"]
+    );
+    throws("duplicate tool", () => T.register({ name: "stats-engine", run() {} }));
+    throws("unknown tool", () => T.run("nope", {}));
+    throws("tool without run", () => T.register({ name: "broken" }));
+  } catch (error) {
+    failed += 1;
+    lines.push("CRASH " + ((error && error.stack) || error));
+  }
+
+  lines.unshift((failed ? "FAILED" : "PASSED") + ": " + passed + " passed, " + failed + " failed");
+  document.getElementById("out").textContent = lines.join("\n");
+})();
+</script>
+</body>
+</html>
