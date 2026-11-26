@@ -3,6 +3,7 @@
      available  can this viewer store pictures here? (only people who can
                 edit the page can)
      upload     a picture file in; its lasting id out
+     read       an id in; the stored file out, as it was stored
      remove     an id in; the stored file is deleted for good
    A failure carries a short code the main control turns into words:
    unavailable, too_large, full, busy or failed. */
@@ -51,10 +52,27 @@
     }
   }
 
+  // A stored picture is read from the address it is shown at, so reading
+  // works for anyone who can see it, whether or not they may store one.
+  async function read(id) {
+    const address = window.FigureStorage.pictureUrl(String(id || ""));
+    if (!address) throw problem("failed");
+    try {
+      const response = await fetch(address);
+      if (!response.ok) throw new Error("status " + response.status);
+      const blob = await response.blob();
+      if (!blob.size) throw new Error("empty");
+      return blob;
+    } catch (error) {
+      throw problem("failed");
+    }
+  }
+
   window.FigureTools.register({
     name: "media-store",
-    description: "Stores picture files with the page, and deletes them again.",
+    description: "Stores picture files with the page, hands them back, and deletes them again.",
     async run(input) {
+      if (input.action === "read") return read(input.id);
       const store = await assets();
       if (input.action === "available") return Boolean(store);
       if (!store) throw problem("unavailable");

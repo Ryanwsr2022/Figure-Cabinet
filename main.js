@@ -72,7 +72,57 @@
       worthRates: (rates, date) => "Converted at " + rates + (date ? " (rates of " + date + ")" : ""),
       worthNoRate: (codes) => "No exchange rate for " + codes + ", so those prices are not counted",
       worthHint: "Add or correct a price in a figure's details and this follows.",
+      worthChange: "Change the exchange rates",
       listJoin: ", ",
+      keepTitle: "Settings and backup",
+      keepValueHead: "Value estimate",
+      keepRate: (per, code) => per + " " + code + " in yuan",
+      keepAssumed: "A figure with no price counts as (yuan)",
+      keepSaveSettings: "Save settings",
+      keepSaved: "Saved.",
+      keepNumber: "Enter a number above zero, or leave the box empty.",
+      keepFailed: "That didn't work. Try again.",
+      keepRatesOwn: (date) => (date ? "These rates were set on " + date + "." : "These are your own rates."),
+      keepRatesBuiltIn: (date) =>
+        "These rates came with the page (" + date + "). Change any of them and save.",
+      keepHint:
+        "Prices in a currency whose box is empty are not counted. Leave the last box empty to leave figures without a price out of the total.",
+      keepBackupHead: "Backup",
+      keepBackupIntro:
+        "A backup is one file holding every figure, its pictures and your private details. Use it to keep the collection safe, or to move it to another browser or device.",
+      keepBackupBrowser: "This collection is kept only in this browser, so save a backup now and then.",
+      keepExport: "Save a backup",
+      keepImport: "Bring in a backup…",
+      keepImportYes: "Bring it in",
+      keepImportNo: "Cancel",
+      keepNothing: "There is nothing to back up yet.",
+      keepReading: (done, total) => "Reading the pictures… " + done + " of " + total,
+      keepPacking: "Putting the file together…",
+      keepExported: (figures, pictures, size) =>
+        "Saved a backup of " + figures + (figures === 1 ? " figure" : " figures") + " and " +
+        pictures + (pictures === 1 ? " picture" : " pictures") + " (" + size + ").",
+      keepExportMissing: (count) =>
+        count + (count === 1 ? " picture could not be read and is" : " pictures could not be read and are") +
+        " not in the file.",
+      keepExportFailed: "The backup couldn't be saved from this view.",
+      keepNotBackup: "This file is not a Figure Cabinet backup.",
+      keepNewer: "This backup was made by a newer version of the page. Update the page, then bring it in again.",
+      keepEmptyFile: "This backup holds no figures.",
+      keepAsk: (figures, pictures, date, replaced, lost) =>
+        "This backup" + (date ? " of " + date : "") + " holds " + figures +
+        (figures === 1 ? " figure" : " figures") + " and " + pictures +
+        (pictures === 1 ? " picture" : " pictures") + "." +
+        (lost ? " " + lost + (lost === 1 ? " picture is" : " pictures are") + " missing from the file." : "") +
+        (replaced
+          ? " " + replaced + (replaced === 1 ? " figure that is" : " figures that are") +
+            " already here will be replaced by the one" + (replaced === 1 ? "" : "s") + " in the file."
+          : "") +
+        " Bring it in?",
+      keepImporting: (done, total) => "Bringing in the figures… " + done + " of " + total,
+      keepPausing: "The picture store asked for a pause. Carrying on in a moment…",
+      keepImported: (count) => "Brought in " + count + (count === 1 ? " figure." : " figures."),
+      keepStopped: (done, total, why) =>
+        "Stopped after " + done + " of " + total + ". " + why + " Bring the same file in again to finish.",
       planTitle: "Shelf plan",
       planMaxHeight: "Tallest it may be (cm)",
       planWidth: "Width (cm)",
@@ -336,7 +386,47 @@
       worthRates: (rates, date) => "外币折算：" + rates + (date ? "（" + date + " 的汇率）" : ""),
       worthNoRate: (codes) => "缺少 " + codes + " 的汇率，这些价格未计入",
       worthHint: "在手办详情里补上或修改价格，这里会随之更新。",
+      worthChange: "修改汇率",
       listJoin: "、",
+      keepTitle: "设置与备份",
+      keepValueHead: "估算总价值",
+      keepRate: (per, code) => per + " " + code + " 兑人民币（元）",
+      keepAssumed: "没有价格的手办，每件按多少元计",
+      keepSaveSettings: "保存设置",
+      keepSaved: "已保存。",
+      keepNumber: "请填写大于零的数字，或留空。",
+      keepFailed: "操作没有成功，请再试一次。",
+      keepRatesOwn: (date) => (date ? "这些汇率设置于 " + date + "。" : "这些是你自己设置的汇率。"),
+      keepRatesBuiltIn: (date) => "这些是页面自带的汇率（" + date + "），可以改成你自己的再保存。",
+      keepHint: "汇率留空的币种，其价格不计入总价值。最后一项留空，则没有价格的手办不计入。",
+      keepBackupHead: "备份",
+      keepBackupIntro:
+        "备份是一个文件，包含全部手办、图片和你的私人记录。可以用来保存收藏，也可以把收藏搬到另一个浏览器或设备。",
+      keepBackupBrowser: "收藏只保存在这个浏览器里，建议不时备份一次。",
+      keepExport: "保存备份",
+      keepImport: "导入备份…",
+      keepImportYes: "确定导入",
+      keepImportNo: "取消",
+      keepNothing: "还没有可以备份的手办。",
+      keepReading: (done, total) => "正在读取图片… " + done + " / " + total,
+      keepPacking: "正在生成文件…",
+      keepExported: (figures, pictures, size) =>
+        "已保存备份：" + figures + " 件手办、" + pictures + " 张图片（" + size + "）。",
+      keepExportMissing: (count) => "有 " + count + " 张图片读取失败，没有放进文件。",
+      keepExportFailed: "当前页面无法保存备份。",
+      keepNotBackup: "这个文件不是数字手办柜的备份。",
+      keepNewer: "这份备份来自更新版本的页面。请先更新页面，再重新导入。",
+      keepEmptyFile: "这份备份里没有手办。",
+      keepAsk: (figures, pictures, date, replaced, lost) =>
+        "这份备份" + (date ? "（" + date + "）" : "") + "包含 " + figures + " 件手办和 " + pictures + " 张图片。" +
+        (lost ? "文件里缺少 " + lost + " 张图片。" : "") +
+        (replaced ? "其中 " + replaced + " 件这里已经有了，会被文件里的替换。" : "") +
+        "要导入吗？",
+      keepImporting: (done, total) => "正在导入手办… " + done + " / " + total,
+      keepPausing: "图片存储需要稍等一下，马上继续…",
+      keepImported: (count) => "已导入 " + count + " 件手办。",
+      keepStopped: (done, total, why) =>
+        "导入了 " + done + " / " + total + " 件后中断。" + why + "再导入一次同一个文件即可继续。",
       planTitle: "实体展柜建议",
       planMaxHeight: "最高不超过 (cm)",
       planWidth: "宽度 (cm)",
@@ -564,6 +654,7 @@
     viewList: $("view-list"),
     notice: $("notice"),
     wall: $("wall"),
+    keep: $("keep"),
     foot: $("foot"),
     viewer: $("viewer"),
     editor: $("editor"),
@@ -655,8 +746,12 @@
     last: null, // { result, sizes, pictures, figures } of the plan now shown
     turn: 0, // counts the refreshes, so that a slow one never overwrites a newer one
     drawn: 0, // how wide the drawing was last made
-    saver: null, // the way to hand the viewer a file, where there is one
   };
+
+  // Settings and backup: the panel, and a backup that has been opened and is
+  // waiting for a yes.
+  const keep = { open: false, panel: null, codes: "", busy: false, pending: null };
+  let saver = null; // the way to hand the viewer a file, where there is one
 
   const locale = () => (state.lang === "zh" ? "zh-CN" : "en");
   const words = () => TEXT[state.lang];
@@ -890,23 +985,35 @@
     return section;
   }
 
+  // The numbers the value estimate works with: the page's own once it has
+  // rates of its own, else the ones it came with.
+  function valueBasis() {
+    const settings = state.settings;
+    const own = settings !== null && Object.keys(settings.rates).length > 0;
+    return {
+      own,
+      rates: own ? settings.rates : FALLBACK_RATES,
+      ratesDate: own ? settings.ratesDate : FALLBACK_RATES_DATE,
+      assumed: settings !== null && settings.assumed ? settings.assumed : 0,
+    };
+  }
+
   // What the collection is worth, with how that was worked out one click
   // away, and below that the figures whose price wants attention: those with
   // none, and those priced in another currency. Only for those who look
   // after the collection.
   function worthBlock() {
     const t = words();
-    const settings = state.settings;
-    const own = settings !== null && Object.keys(settings.rates).length > 0;
+    const basis = valueBasis();
     const worth = tools.run("value-estimator", {
       figures: state.figures,
       details: state.details,
       currency: VALUE_CURRENCY,
-      rates: own ? settings.rates : FALLBACK_RATES,
-      assumed: settings !== null && settings.assumed ? settings.assumed : 0,
+      rates: basis.rates,
+      assumed: basis.assumed,
     });
     if (!worth.count || (!worth.priced && !worth.assumedEach)) return null;
-    const ratesDate = own ? settings.ratesDate : FALLBACK_RATES_DATE;
+    const ratesDate = basis.ratesDate;
     const byId = new Map(state.figures.map((figure) => [figure.id, figure]));
     const named = (entries) =>
       entries
@@ -949,6 +1056,10 @@
     }
     if (worth.unconverted.length) add(t.worthNoRate(worth.unconverted.join(", ")));
     add(t.worthHint);
+    const change = el("button", "worth-link", t.worthChange);
+    change.type = "button";
+    change.dataset.rates = "true";
+    lines.appendChild(el("li")).appendChild(change);
     const body = el("div", "worth-body");
     body.appendChild(lines);
     if (missing.length) {
@@ -1131,6 +1242,7 @@
     dom.plan.hidden = !(
       state.loaded && state.figures.some((figure) => !figure.example && figure.status !== "wishlist")
     );
+    dom.keep.hidden = !(state.loaded && state.canEdit);
     renderSummary(stats, arranged.total);
     renderNotice();
     // The shelves are rebuilt whenever the collection changes, so the figure
@@ -1265,7 +1377,7 @@
       facts,
       picture: planDraw(plan.drawn, Math.min(2, window.devicePixelRatio || 1)),
       caption: t.planCaption,
-      save: plan.saver ? t.planSavePicture : "",
+      save: saver ? t.planSavePicture : "",
       check,
     });
   }
@@ -1354,13 +1466,13 @@
   // Hands the viewer the drawing as a picture file, larger than on the page.
   async function planSave() {
     const t = words();
-    if (!plan.saver || !plan.last || !plan.last.result.count) return;
+    if (!saver || !plan.last || !plan.last.result.count) return;
     plan.panel.saveNote("");
     try {
       const canvas = planDraw(1100, 2);
       const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
       if (!blob) throw new Error("The drawing could not be made into a file");
-      await plan.saver.save({ filename: "shelf-plan.png", data: blob });
+      await saver.save({ filename: "shelf-plan.png", data: blob });
       plan.panel.saveNote(t.planSaved);
     } catch (error) {
       if (error && error.code === "declined") return; // the viewer chose not to
@@ -1815,6 +1927,263 @@
     });
   }
 
+  /* ---------- settings and backup ---------- */
+
+  // The currencies a rate can be set for: the usual ones, and any other that
+  // a price or an earlier setting already uses.
+  function keepCodes() {
+    const codes = CURRENCIES.filter((code) => code !== VALUE_CURRENCY);
+    const also = (code) => {
+      if (/^[A-Z]{3}$/.test(code || "") && code !== VALUE_CURRENCY && !codes.includes(code)) codes.push(code);
+    };
+    if (state.settings) Object.keys(state.settings.rates).forEach(also);
+    for (const figure of state.figures) {
+      if (figure.listPrice) also(figure.listPrice.currency);
+      const mine = state.details.get(figure.id);
+      if (mine && mine.pricePaid) also(mine.pricePaid.currency);
+    }
+    return codes;
+  }
+
+  function keepValues() {
+    const t = words();
+    const basis = valueBasis();
+    return {
+      rates: basis.rates,
+      assumed: basis.assumed,
+      note: (basis.own ? t.keepRatesOwn(basis.ratesDate) : t.keepRatesBuiltIn(basis.ratesDate)) + " " + t.keepHint,
+    };
+  }
+
+  // The rates keep their date unless one of them was changed.
+  async function saveSettings(values) {
+    const basis = valueBasis();
+    try {
+      await tools.run("figure-writer", {
+        action: "settings",
+        settings: {
+          rates: values.rates,
+          ratesDate: values.ratesChanged || !basis.ratesDate ? today() : basis.ratesDate,
+          assumed: values.assumed,
+        },
+      });
+    } catch (error) {
+      throw userError(problemWords(error));
+    }
+  }
+
+  // Runs the work for each item, a few at a time.
+  async function several(items, atOnce, work) {
+    let next = 0;
+    const one = async () => {
+      while (next < items.length) {
+        const item = items[next];
+        next += 1;
+        await work(item);
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(atOnce, items.length) }, one));
+  }
+
+  function sizeWords(bytes) {
+    const format = (value, digits) =>
+      new Intl.NumberFormat(locale(), { maximumFractionDigits: digits }).format(value);
+    return bytes < 1048576 ? format(Math.max(1, bytes / 1024), 0) + " KB" : format(bytes / 1048576, 1) + " MB";
+  }
+
+  // Everything in the collection into one file, handed to the viewer.
+  async function exportBackup(say) {
+    const t = words();
+    const figures = state.figures.filter((figure) => !figure.example);
+    if (!figures.length) return t.keepNothing;
+    const wanted = [];
+    for (const figure of figures) {
+      for (const picture of figure.images) {
+        if (picture.id && !wanted.includes(picture.id)) wanted.push(picture.id);
+      }
+    }
+    const pictures = new Map();
+    let done = 0;
+    let missing = 0;
+    say(t.keepReading(0, wanted.length));
+    await several(wanted, 4, async (id) => {
+      try {
+        pictures.set(id, await tools.run("media-store", { action: "read", id }));
+      } catch (error) {
+        missing += 1;
+      }
+      done += 1;
+      say(t.keepReading(done, wanted.length));
+    });
+    say(t.keepPacking);
+    const packed = await tools.run("backup", {
+      action: "pack",
+      figures,
+      details: state.details,
+      settings: state.settings,
+      pictures,
+    });
+    try {
+      await saver.save({ filename: "figure-cabinet-backup-" + today() + ".json", data: packed.blob });
+    } catch (error) {
+      if (error && error.code === "declined") return ""; // the viewer chose not to
+      throw userError(t.keepExportFailed);
+    }
+    return (
+      t.keepExported(packed.figures, packed.pictures, sizeWords(packed.blob.size)) +
+      (missing ? " " + t.keepExportMissing(missing) : "")
+    );
+  }
+
+  // Opens a backup file and says what is in it. Nothing is stored yet.
+  async function readBackup(file) {
+    const t = words();
+    keep.pending = null;
+    let found = null;
+    try {
+      found = await tools.run("backup", { action: "unpack", file });
+    } catch (error) {
+      throw userError(error && error.code === "newer" ? t.keepNewer : t.keepNotBackup);
+    }
+    if (!found.figures.length) throw userError(t.keepEmptyFile);
+    keep.pending = found;
+    const here = new Set(state.figures.map((figure) => figure.id));
+    const replaced = found.figures.filter((entry) => here.has(entry.id)).length;
+    return {
+      ask: t.keepAsk(found.figures.length, found.pictures.size, found.madeAt.slice(0, 10), replaced, found.lost),
+    };
+  }
+
+  // Stores one picture. A store that is busy is given time and asked again.
+  async function storePatiently(blob, say, progress) {
+    const waits = [4000, 15000, 30000, 60000];
+    for (let turn = 0; ; turn += 1) {
+      try {
+        return await tools.run("media-store", { action: "upload", blob });
+      } catch (error) {
+        if (!error || error.code !== "busy" || turn >= waits.length) throw error;
+        say(words().keepPausing);
+        await new Promise((resolve) => setTimeout(resolve, waits[turn]));
+        say(progress);
+      }
+    }
+  }
+
+  // Stores the backup last opened, one figure after another: its pictures
+  // first, then its records. A figure already here under the same id is
+  // replaced, and the pictures it had are discarded.
+  async function importBackup(say) {
+    const t = words();
+    const found = keep.pending;
+    keep.pending = null;
+    if (!found) return "";
+    const total = found.figures.length;
+    let done = 0;
+    try {
+      for (const entry of found.figures) {
+        const progress = t.keepImporting(done, total);
+        say(progress);
+        const before = state.figures.find((figure) => figure.id === entry.id);
+        const images = [];
+        const stored = [];
+        try {
+          for (const picture of entry.figure.images || []) {
+            if (!picture.id) {
+              images.push(picture); // a file published next to the page
+              continue;
+            }
+            const blob = found.pictures.get(picture.id);
+            if (!blob) continue; // the file does not hold it
+            const kept = await storePatiently(blob, say, progress);
+            stored.push({ id: kept.id });
+            images.push(Object.assign({}, picture, { id: kept.id }));
+          }
+          await tools.run("figure-writer", {
+            action: "save",
+            id: entry.id,
+            figure: Object.assign({}, entry.figure, { images }),
+            details: entry.details,
+          });
+        } catch (error) {
+          discard(stored);
+          throw error;
+        }
+        if (before) discard(before.images);
+        done += 1;
+      }
+    } catch (error) {
+      throw userError(t.keepStopped(done, total, problemWords(error)));
+    }
+    // The file's settings are for a cabinet that has none of its own.
+    const basis = valueBasis();
+    if (found.settings && !basis.own && !basis.assumed) {
+      await tools.run("figure-writer", { action: "settings", settings: found.settings }).catch(() => {});
+    }
+    // The placeholders have done their job.
+    for (const example of state.figures.filter((figure) => figure.example)) {
+      tools.run("figure-writer", { action: "remove", id: example.id }).catch(() => {});
+    }
+    state.query = "";
+    state.band = "";
+    dom.search.value = "";
+    return t.keepImported(done);
+  }
+
+  // While a backup is being saved or brought in, the panel is left as it is.
+  const keepBusy = (work) => async (say) => {
+    keep.busy = true;
+    try {
+      return await work(say);
+    } finally {
+      keep.busy = false;
+    }
+  };
+
+  // Builds the panel, in the language now chosen.
+  function keepPanel() {
+    const t = words();
+    const codes = keepCodes();
+    keep.codes = codes.join(" ");
+    keep.panel = tools.run("keep-panel", {
+      host: dom.keep,
+      open: keep.open,
+      onToggle(open) {
+        keep.open = open;
+      },
+      currencies: codes.map((code) => ({ code, per: FALLBACK_RATES[code] < 0.1 ? 100 : 1 })),
+      values: keepValues(),
+      text: {
+        title: t.keepTitle,
+        valueHead: t.keepValueHead,
+        rate: t.keepRate,
+        assumed: t.keepAssumed,
+        saveSettings: t.keepSaveSettings,
+        saved: t.keepSaved,
+        number: t.keepNumber,
+        failed: t.keepFailed,
+        backupHead: t.keepBackupHead,
+        backupIntro:
+          storage.kind() === "browser" ? t.keepBackupIntro + " " + t.keepBackupBrowser : t.keepBackupIntro,
+        exportBackup: t.keepExport,
+        importBackup: t.keepImport,
+        importYes: t.keepImportYes,
+        importNo: t.keepImportNo,
+      },
+      onSettings: saveSettings,
+      onExport: saver ? keepBusy(exportBackup) : null,
+      onRead: state.canStore ? readBackup : null,
+      onImport: state.canStore ? keepBusy(importBackup) : null,
+    });
+  }
+
+  // New records have arrived: the panel shows the numbers now in use, and is
+  // built again when a currency it has no box for has turned up.
+  function keepFollow() {
+    if (!keep.panel) return;
+    if (keepCodes().join(" ") !== keep.codes && !keep.busy) keepPanel();
+    else keep.panel.setValues(keepValues());
+  }
+
   function clearFilters() {
     state.query = "";
     state.band = "";
@@ -1854,6 +2223,7 @@
     applyLanguage();
     render();
     planPanel();
+    if (!keep.busy) keepPanel(); // a backup under way keeps its progress line
   });
   // The plan's drawing is made for the width of the page, so it is made
   // again when that changes.
@@ -1862,6 +2232,10 @@
     if (plan.panel.pictureWidth() !== plan.drawn) planShow();
   });
   dom.summary.addEventListener("click", (event) => {
+    if (event.target.closest("button[data-rates]")) {
+      keep.panel.focusRates();
+      return;
+    }
     const unpriced = event.target.closest("button[data-price]");
     if (unpriced) {
       const spot = worthSpot(unpriced);
@@ -1893,6 +2267,7 @@
   syncViewButtons();
   render();
   planPanel();
+  keepPanel();
 
   tools.run("figure-store", {
     onData(data) {
@@ -1902,6 +2277,7 @@
       if (data.figuresLoaded) state.loaded = true;
       render();
       planRefresh();
+      keepFollow();
     },
     onState(status) {
       state.status = status;
@@ -1927,8 +2303,9 @@
   storage
     .use("downloads")
     .then((downloads) => {
-      plan.saver = downloads && typeof downloads.save === "function" ? downloads : null;
+      saver = downloads && typeof downloads.save === "function" ? downloads : null;
       if (plan.open && plan.last) planShow();
+      keepPanel();
     })
     .catch(() => {
       /* without it the drawing can be looked at but not saved */
@@ -1937,6 +2314,7 @@
     .run("media-store", { action: "available" })
     .then((available) => {
       state.canStore = available === true;
+      keepPanel();
     })
     .catch(() => {
       /* without picture storage the form still saves the details */

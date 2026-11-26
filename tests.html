@@ -25,6 +25,7 @@
 <script src="tools/media-store.js"></script>
 <script src="tools/figure-writer.js"></script>
 <script src="tools/figure-store.js"></script>
+<script src="tools/backup.js"></script>
 <script>
 (async function () {
   "use strict";
@@ -250,6 +251,21 @@
       { rates: { JPY: 0.042, GBP: 8.7 }, ratesDate: "2026-11-24", assumed: 100 }
     );
     check("value settings, none", C.normalizeValueSettings(null), { rates: {}, ratesDate: "", assumed: null });
+    check(
+      "value settings, as saved",
+      C.valueSettingsDoc({ rates: { JPY: "0.05", bad: 1 }, ratesDate: "2026-11-26", assumed: "" }),
+      { rates: { JPY: 0.05 }, ratesDate: "2026-11-26" }
+    );
+    check(
+      "value settings with nothing in them save as nothing, and a date alone is nothing",
+      [C.valueSettingsDoc({ rates: {}, assumed: 0 }), C.valueSettingsDoc({ ratesDate: "2026-11-26" })],
+      [{}, {}]
+    );
+    check(
+      "a record remembers when it was last changed",
+      C.figureDoc(C.normalizeFigure("a", { name: "A", updatedAt: "2026-11-26T10:00:00.000Z" })).updatedAt,
+      "2026-11-26T10:00:00.000Z"
+    );
 
     // figure-sizer
     const sizeFigures = [
@@ -495,6 +511,101 @@
     window.claude = { use: async () => null };
     check("no storage for a visitor", await T.run("media-store", { action: "available" }), false);
     check("no saving for a visitor", await codeOf(() => T.run("figure-writer", { action: "save", id: "f-4", figure: { name: "A" } })), "unavailable");
+    window.claude = { use: async (name) => ({ db: fakeDb }[name] || null) };
+    calls.length = 0;
+    await T.run("figure-writer", { action: "settings", settings: { rates: { JPY: 0.05 }, ratesDate: "2026-11-26", assumed: 80 } });
+    await T.run("figure-writer", { action: "settings", settings: { rates: {} } });
+    check(
+      "the value settings are saved, and deleted when nothing is left of them",
+      calls,
+      [["set", "settings/value", { assumed: 80, rates: { JPY: 0.05 }, ratesDate: "2026-11-26" }], ["delete", "settings/value"]]
+    );
+    window.claude = { use: async () => null };
+    check("a picture that is not stored cannot be read", await codeOf(() => T.run("media-store", { action: "read", id: "f".repeat(32) })), "failed");
+
+    // backup: a collection into one file, and back
+    const bytesOf = async (file) => Array.from(new Uint8Array(await file.arrayBuffer())).join(",");
+    const backupFile = await T.run("backup", {
+      action: "pack",
+      figures: [
+        C.normalizeFigure("k1", {
+          name: "Kept",
+          heightMm: 200,
+          listPrice: { amount: 100, currency: "CNY" },
+          images: [{ id: "aaaaaaaaaaaaaaaa", w: 10, h: 20, role: "cutout", x: 1, y: 2 }, { id: "bbbbbbbbbbbbbbbb", w: 30, h: 40, role: "photo" }],
+        }),
+        C.normalizeFigure("k2", { name: "Plain" }),
+        C.normalizeFigure("bad/id", { name: "Skipped" }),
+      ],
+      details: new Map([["k1", C.normalizeDetails({ how: "gift", notes: "mine" })]]),
+      settings: { rates: { JPY: 0.05 }, ratesDate: "2026-11-26", assumed: 50 },
+      pictures: new Map([["aaaaaaaaaaaaaaaa", packed.blob], ["cccccccccccccccc", packed.blob]]),
+      now: Date.UTC(2026, 10, 26, 9, 30),
+    });
+    check("backup: how much went in", [backupFile.figures, backupFile.pictures, backupFile.blob.type], [2, 1, "application/json"]);
+    const backupRaw = JSON.parse(await backupFile.blob.text());
+    check(
+      "backup: the file is JSON, laid out like the storage",
+      [backupRaw.format, backupRaw.version, backupRaw.madeAt, Object.keys(backupRaw.figures), backupRaw.private, backupRaw.settings, Object.keys(backupRaw.pictures), backupRaw.pictures.aaaaaaaaaaaaaaaa.type],
+      ["figure-cabinet-backup", 1, "2026-11-26T09:30:00.000Z", ["k1", "k2"], { k1: { how: "gift", notes: "mine" } }, { value: { assumed: 50, rates: { JPY: 0.05 }, ratesDate: "2026-11-26" } }, ["aaaaaaaaaaaaaaaa"], packed.blob.type]
+    );
+    const restored = await T.run("backup", { action: "unpack", file: backupFile.blob });
+    check(
+      "backup: the records come back as they went in",
+      [restored.madeAt, restored.figures.map((entry) => [entry.id, entry.figure, entry.details]), restored.settings, restored.lost],
+      [
+        "2026-11-26T09:30:00.000Z",
+        [
+          [
+            "k1",
+            {
+              name: "Kept",
+              heightMm: 200,
+              listPrice: { amount: 100, currency: "CNY" },
+              status: "owned",
+              images: [{ id: "aaaaaaaaaaaaaaaa", w: 10, h: 20, role: "cutout", x: 1, y: 2 }, { id: "bbbbbbbbbbbbbbbb", w: 30, h: 40, role: "photo" }],
+            },
+            { how: "gift", notes: "mine" },
+          ],
+          ["k2", { name: "Plain", status: "owned" }, null],
+        ],
+        { assumed: 50, rates: { JPY: 0.05 }, ratesDate: "2026-11-26" },
+        1,
+      ]
+    );
+    const pictureBack = restored.pictures.get("aaaaaaaaaaaaaaaa");
+    check(
+      "backup: a picture comes back byte for byte, and one the file never held is counted as lost",
+      [restored.pictures.size, pictureBack.type, (await bytesOf(pictureBack)) === (await bytesOf(packed.blob))],
+      [1, packed.blob.type, true]
+    );
+    const untyped = await T.run("backup", {
+      action: "pack",
+      figures: [C.normalizeFigure("k3", { name: "Untyped", images: [{ id: "dddddddddddddddd", role: "photo" }] })],
+      pictures: new Map([["dddddddddddddddd", new Blob([await packedPhoto.blob.arrayBuffer()])]]),
+    });
+    check("backup: a picture that does not say what it is, is told by its first bytes", JSON.parse(await untyped.blob.text()).pictures.dddddddddddddddd.type, "image/jpeg");
+    check("backup: a file that is not JSON is refused", await codeOf(() => T.run("backup", { action: "unpack", text: "hello" })), "unreadable");
+    check("backup: some other JSON file is refused", await codeOf(() => T.run("backup", { action: "unpack", text: JSON.stringify({ figures: {} }) })), "not_backup");
+    check("backup: a file from a later version is refused", await codeOf(() => T.run("backup", { action: "unpack", text: JSON.stringify({ format: "figure-cabinet-backup", version: 2 }) })), "newer");
+    const odd = await T.run("backup", {
+      action: "unpack",
+      text: JSON.stringify({
+        format: "figure-cabinet-backup",
+        version: 1,
+        figures: {
+          "a/b": { name: "Bad id" },
+          ok: { name: " Fine ", sourceUrl: "javascript:alert(1)", images: [{ id: "dddddddddddddddd" }, { id: "eeeeeeeeeeeeeeee" }] },
+          nameless: { work: "x" },
+        },
+        pictures: { dddddddddddddddd: { type: "image/svg+xml", data: "PHN2Zz4=" }, eeeeeeeeeeeeeeee: { type: "image/png", data: "!!!" } },
+      }),
+    });
+    check(
+      "backup: a file from elsewhere is cleaned on the way in",
+      [odd.figures.map((entry) => [entry.id, entry.figure.name, entry.figure.sourceUrl || ""]), odd.pictures.size, odd.lost, odd.settings, odd.madeAt],
+      [[["ok", "Fine", ""]], 0, 2, null, ""]
+    );
 
     // the storage switch
     const S = window.FigureStorage;
@@ -526,6 +637,8 @@
     await T.run("figure-writer", { action: "save", id: "f-b2", figure: { name: "Second" }, details: {} });
     check("browser: every change is told to whoever watches", seen, [[], ["f-b1"], ["f-b1", "f-b2"]]);
     const kept = await T.run("media-store", { action: "upload", blob: packed.blob });
+    const readBack = await T.run("media-store", { action: "read", id: kept.id });
+    check("browser: a stored picture can be read back as it was stored", [readBack.size, readBack.type], [packed.blob.size, packed.blob.type]);
     const shown = C.normalizeFigure("f-b1", { name: "Local", images: [{ id: kept.id, w: 10, h: 10, role: "cutout" }] }).images[0].url;
     check("browser: a stored picture gets an id and an address the page can show", [/^[0-9a-f]{32}$/.test(kept.id), shown.startsWith("blob:"), shown === S.pictureUrl(kept.id)], [true, true, true]);
     check("browser: how much is kept", await T.run("browser-storage", { action: "usage" }), { documents: 3, pictures: 1, bytes: packed.blob.size });
@@ -552,7 +665,7 @@
     check(
       "tool list",
       T.list().map((tool) => tool.name),
-      ["background-remover", "browser-storage", "figure-sizer", "figure-store", "figure-writer", "gallery-wall", "media-store", "photo-processor", "shared-contract", "shelf-planner", "stats-engine", "storage", "value-estimator"]
+      ["background-remover", "backup", "browser-storage", "figure-sizer", "figure-store", "figure-writer", "gallery-wall", "media-store", "photo-processor", "shared-contract", "shelf-planner", "stats-engine", "storage", "value-estimator"]
     );
     throws("duplicate tool", () => T.register({ name: "stats-engine", run() {} }));
     throws("unknown tool", () => T.run("nope", {}));

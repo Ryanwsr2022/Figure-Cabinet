@@ -306,6 +306,16 @@ body {
 .worth-name { min-width: 0; overflow-wrap: anywhere; }
 .worth-note { display: block; color: var(--muted); font-size: 0.75rem; }
 .worth-note--warn { color: var(--note); }
+.worth-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
 
 /* The shelf plan: one line that opens it; inside, the choices that go into
    it, the recommended sizes and the drawing */
@@ -365,6 +375,31 @@ body {
 .plan-save { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
 .plan-save-note { color: var(--muted); font-size: 0.8125rem; }
 .plan-result .worth-section { margin-top: 0; color: var(--muted); font-size: 0.8125rem; }
+
+/* Settings and backup: a fold like the shelf plan's, at the foot of the page */
+.keep-part { display: grid; gap: 0.6rem; min-width: 0; }
+.keep-part + .keep-part { padding-top: 0.9rem; border-top: 1px solid var(--line); }
+.keep-head { margin: 0; font: 700 1rem/1.3 var(--font-display); }
+.keep-hint { max-width: 70ch; margin: 0; color: var(--muted); font-size: 0.8125rem; text-wrap: pretty; }
+.keep-rates { display: flex; flex-wrap: wrap; align-items: end; gap: 0.75rem 1rem; }
+.keep-rates .field { width: 8.75rem; }
+.keep-rates .keep-wide { width: 18.5rem; max-width: 100%; }
+.keep-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
+.keep-ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 0.75rem;
+  max-width: 70ch;
+  padding: 0.65rem 0.9rem;
+  border: 1px solid var(--note);
+  border-radius: 6px;
+  background: var(--note-bg);
+  font-size: 0.875rem;
+}
+.keep-question { flex-basis: 100%; }
+.keep-note { margin: 0; color: var(--muted); font-size: 0.8125rem; }
+.keep-note:empty { display: none; }
 
 /* Controls */
 .controls {
@@ -952,6 +987,7 @@ body {
 
   <div class="notice" id="notice" hidden></div>
   <main class="wall" id="wall"></main>
+  <section class="plan-host" id="keep" hidden></section>
   <p class="foot" id="foot"></p>
 </div>
 
@@ -979,6 +1015,8 @@ body {
 <script src="tools/shelf-planner.js"></script>
 <script src="tools/plan-drawing.js"></script>
 <script src="tools/plan-panel.js"></script>
+<script src="tools/backup.js"></script>
+<script src="tools/keep-panel.js"></script>
 <script src="main.js"></script>
 </body>
 </html>

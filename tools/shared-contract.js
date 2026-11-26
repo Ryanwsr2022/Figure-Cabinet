@@ -106,6 +106,7 @@
       sourceUrl: webUrl(data.sourceUrl),
       sourceName: text(data.sourceName, 80),
       addedAt: text(data.addedAt, 30),
+      updatedAt: text(data.updatedAt, 30),
       example: data.example === true,
     };
   }
@@ -185,7 +186,7 @@
       sourceUrl: figure.sourceUrl,
       sourceName: figure.sourceName,
       addedAt: figure.addedAt,
-      updatedAt: text(data.updatedAt, 30),
+      updatedAt: figure.updatedAt,
       example: figure.example,
     });
   }
@@ -194,6 +195,19 @@
   function detailsDoc(input) {
     const record = compact(normalizeDetails(input));
     return Object.keys(record).length ? record : null;
+  }
+
+  // The settings record to save for the value estimate. A date is kept only
+  // with rates to go with it. With nothing in it the record is empty, and the
+  // page goes back to the rates it came with.
+  function valueSettingsDoc(input) {
+    const settings = normalizeValueSettings(input);
+    const record = compact({ assumed: settings.assumed });
+    if (Object.keys(settings.rates).length) {
+      record.rates = settings.rates;
+      if (settings.ratesDate) record.ratesDate = settings.ratesDate;
+    }
+    return record;
   }
 
   // A new record's id: when it was made, plus a few random letters.
@@ -232,6 +246,7 @@
     normalizeValueSettings,
     figureDoc,
     detailsDoc,
+    valueSettingsDoc,
     makeId,
     bandOf,
   });
