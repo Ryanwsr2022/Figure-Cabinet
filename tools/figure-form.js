@@ -523,9 +523,11 @@
       showPicture();
       if (!dialog.open) dialog.showModal();
       body.scrollTop = 0;
-      // The form may be asked to start at one field, such as a price. What is
-      // already in it is selected, so that typing replaces it.
-      const wanted = input.focus ? controls[input.focus] : null;
+      // The form may be asked to start at one field, such as a price, or at
+      // the picture. What is already in a field is selected, so that typing
+      // replaces it.
+      const wanted =
+        input.focus === "picture" && input.canStore ? pick : input.focus ? controls[input.focus] : null;
       if (wanted) {
         const fold = wanted.closest("details");
         if (fold) fold.open = true;

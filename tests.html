@@ -17,6 +17,7 @@
 <script src="tools/shared-contract.js"></script>
 <script src="tools/stats-engine.js"></script>
 <script src="tools/value-estimator.js"></script>
+<script src="tools/detail-checker.js"></script>
 <script src="tools/figure-sizer.js"></script>
 <script src="tools/shelf-planner.js"></script>
 <script src="tools/gallery-wall.js"></script>
@@ -266,6 +267,21 @@
       C.figureDoc(C.normalizeFigure("a", { name: "A", updatedAt: "2026-11-26T10:00:00.000Z" })).updatedAt,
       "2026-11-26T10:00:00.000Z"
     );
+
+    // detail-checker
+    check(
+      "details: what each record still lacks, in the order it matters",
+      T.run("detail-checker", {
+        figures: [
+          C.normalizeFigure("g1", { name: "Whole", heightMm: 100, work: "W", character: "C", brand: "B", images: [{ id: "aaaaaaaaaaaaaaaa" }] }),
+          C.normalizeFigure("g2", { name: "Bare" }),
+          C.normalizeFigure("g3", { name: "Half", heightMm: 100, work: "W", images: [{ id: "aaaaaaaaaaaaaaaa" }] }),
+          C.normalizeFigure("g4", { name: "Placeholder", example: true }),
+        ],
+      }),
+      [{ id: "g2", missing: ["picture", "heightMm", "work", "character", "brand"] }, { id: "g3", missing: ["character", "brand"] }]
+    );
+    check("details: nothing in, nothing out", T.run("detail-checker", {}), []);
 
     // figure-sizer
     const sizeFigures = [
@@ -665,7 +681,7 @@
     check(
       "tool list",
       T.list().map((tool) => tool.name),
-      ["background-remover", "backup", "browser-storage", "figure-sizer", "figure-store", "figure-writer", "gallery-wall", "media-store", "photo-processor", "shared-contract", "shelf-planner", "stats-engine", "storage", "value-estimator"]
+      ["background-remover", "backup", "browser-storage", "detail-checker", "figure-sizer", "figure-store", "figure-writer", "gallery-wall", "media-store", "photo-processor", "shared-contract", "shelf-planner", "stats-engine", "storage", "value-estimator"]
     );
     throws("duplicate tool", () => T.register({ name: "stats-engine", run() {} }));
     throws("unknown tool", () => T.run("nope", {}));

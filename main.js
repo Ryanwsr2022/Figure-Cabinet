@@ -73,6 +73,11 @@
       worthNoRate: (codes) => "No exchange rate for " + codes + ", so those prices are not counted",
       worthHint: "Add or correct a price in a figure's details and this follows.",
       worthChange: "Change the exchange rates",
+      gaps: (count) => "Details to fill in: " + count + (count === 1 ? " figure" : " figures"),
+      gapsLead:
+        "These records still lack something the page uses. Press one to fill it in. A figure with no height is drawn at a guessed size.",
+      gapsNote: (list) => "Missing: " + list,
+      gapsWhat: { picture: "picture", heightMm: "height", work: "work", character: "character", brand: "brand" },
       listJoin: ", ",
       keepTitle: "Settings and backup",
       keepValueHead: "Value estimate",
@@ -387,6 +392,10 @@
       worthNoRate: (codes) => "缺少 " + codes + " 的汇率，这些价格未计入",
       worthHint: "在手办详情里补上或修改价格，这里会随之更新。",
       worthChange: "修改汇率",
+      gaps: (count) => "资料待补全：" + count + " 件",
+      gapsLead: "这些手办还缺少页面会用到的资料，点击即可补填。没有全高的手办会按估计的大小显示。",
+      gapsNote: (list) => "缺少：" + list,
+      gapsWhat: { picture: "图片", heightMm: "全高", work: "作品", character: "角色", brand: "品牌" },
       listJoin: "、",
       keepTitle: "设置与备份",
       keepValueHead: "估算总价值",
@@ -707,6 +716,7 @@
     details: new Map(),
     settings: null, // rates and the like for the value estimate, once read
     worthOpen: false, // the value estimate's working is shown
+    gapsOpen: false, // the list of unfinished records is shown
     loaded: false,
     status: "loading",
     isOwner: false,
@@ -716,8 +726,10 @@
     reveal: "", // a figure to bring into view once it is on the shelf
   };
 
-  // The value estimate as last drawn, and what it was drawn from.
+  // The value estimate and the list of unfinished records as last drawn, and
+  // what each was drawn from.
   const worthKept = { key: "", node: null };
+  const gapsKept = { key: "", node: null };
 
   // The shelf plan: the choices that go into it, what has been read from the
   // pictures so far, and the plan now shown.
@@ -1031,6 +1043,7 @@
     if (worthKept.node && worthKept.key === key) return worthKept.node;
 
     const block = el("details", "worth");
+    block.dataset.fold = "worth";
     block.open = state.worthOpen;
     block.addEventListener("toggle", () => {
       state.worthOpen = block.open;
@@ -1100,29 +1113,84 @@
     return block;
   }
 
-  const worthButtons = () => Array.from(dom.summary.querySelectorAll(".worth-figure"));
+  // The figures whose record still lacks something the page uses, each one a
+  // button that opens its form at the first thing missing. Like the value
+  // estimate, only for those who look after the collection.
+  function gapsBlock() {
+    const t = words();
+    const byId = new Map(state.figures.map((figure) => [figure.id, figure]));
+    const found = tools
+      .run("detail-checker", { figures: state.figures })
+      .map((entry) => Object.assign({ figure: byId.get(entry.id) }, entry))
+      .sort((a, b) => a.figure.name.localeCompare(b.figure.name, locale()));
+    if (!found.length) return null;
+    const key = JSON.stringify([
+      state.lang,
+      found.map((entry) => [
+        entry.id,
+        entry.figure.name,
+        entry.missing,
+        entry.figure.images[0] ? entry.figure.images[0].url : "",
+      ]),
+    ]);
+    if (gapsKept.node && gapsKept.key === key) return gapsKept.node;
 
-  // Where a control sits within the value estimate, so that the keyboard can
-  // be put back there once the block is drawn again or a form has closed.
+    const block = el("details", "worth");
+    block.dataset.fold = "gaps";
+    block.open = state.gapsOpen;
+    block.addEventListener("toggle", () => {
+      state.gapsOpen = block.open;
+    });
+    const body = el("div", "worth-body worth-body--wide");
+    body.appendChild(
+      worthSection(
+        "gaps-lead",
+        t.gapsLead,
+        found.map((entry) => ({
+          figure: entry.figure,
+          field: entry.missing[0],
+          note: t.gapsNote(entry.missing.map((what) => t.gapsWhat[what]).join(t.listJoin)),
+          warn: true,
+        }))
+      )
+    );
+    block.append(el("summary", "", t.gaps(found.length)), body);
+    gapsKept.key = key;
+    gapsKept.node = block;
+    return block;
+  }
+
+  const foldButtons = (fold) => Array.from(fold.querySelectorAll(".worth-figure"));
+
+  // Where a control sits within the value estimate or the list of unfinished
+  // records, so that the keyboard can be put back there once the block is
+  // drawn again or a form has closed.
   function worthSpot(node) {
     if (!node || !node.matches || !dom.summary.contains(node)) return null;
-    if (node.matches(".worth > summary")) return { head: true };
+    const fold = node.closest("details.worth");
+    if (!fold) return null;
+    const key = fold.dataset.fold;
+    if (node.matches("details.worth > summary")) return { key, head: true };
     if (node.matches(".worth-figure")) {
-      return { id: node.dataset.price, index: worthButtons().indexOf(node) };
+      return { key, id: node.dataset.price, index: foldButtons(fold).indexOf(node) };
     }
     return null;
   }
 
   // The same figure if it is still listed, else the one that took its place,
-  // else the line that opens the estimate.
+  // else the line that opens the block; and when the block itself has gone,
+  // the line that opens the one still there.
   function focusWorth(spot) {
     if (!spot) return;
-    const buttons = worthButtons();
+    const fold =
+      dom.summary.querySelector('details.worth[data-fold="' + spot.key + '"]') ||
+      dom.summary.querySelector("details.worth");
+    if (!fold) return;
+    const buttons = fold.dataset.fold === spot.key && !spot.head ? foldButtons(fold) : [];
     const target =
-      (!spot.head &&
-        (buttons.find((button) => button.dataset.price === spot.id) ||
-          buttons[Math.min(spot.index, buttons.length - 1)])) ||
-      dom.summary.querySelector(".worth > summary");
+      buttons.find((button) => button.dataset.price === spot.id) ||
+      buttons[Math.min(spot.index, buttons.length - 1)] ||
+      fold.querySelector("summary");
     if (target) target.focus({ preventScroll: true });
   }
 
@@ -1157,8 +1225,7 @@
       parts.push(bar);
     }
     if (state.loaded && state.canEdit) {
-      const block = worthBlock();
-      if (block) parts.push(block);
+      for (const block of [worthBlock(), gapsBlock()]) if (block) parts.push(block);
     }
     const spot = worthSpot(document.activeElement);
     dom.summary.replaceChildren(...parts);
