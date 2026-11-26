@@ -1,7 +1,23 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>数字手办</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="vendor/fonts/fonts.css">
 <style>
+/* What the rest of this sheet takes for granted. Inside Claude, the small
+   document the page is wrapped in sets the same four rules. */
+:root {
+  color-scheme: light;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+body { margin: 0; font: 14px system-ui, sans-serif; }
+img { max-width: 100%; }
+[hidden] { display: none !important; }
+
 /* Layout: a lit glass cabinet. Each source work is one bay; figures stand on
    glass shelf lines at their true relative height, with the measurement and
    the name on a label under the shelf edge. */
@@ -895,7 +911,8 @@ body {
   font-size: 0.875rem;
 }
 </style>
-
+</head>
+<body>
 <div class="app" id="app">
   <header class="masthead">
     <div class="masthead-title">
@@ -963,3 +980,5 @@ body {
 <script src="tools/plan-drawing.js"></script>
 <script src="tools/plan-panel.js"></script>
 <script src="main.js"></script>
+</body>
+</html>

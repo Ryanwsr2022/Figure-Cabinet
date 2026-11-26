@@ -5,7 +5,6 @@ dev/out/
 dev/batch*/
 dev/real-data.js
 dev/blobs.json
-preview-real.html
 
 # Working tools for bringing one person's collection in by hand, and test
 # photos of unknown origin. They only make sense next to the files above.
@@ -16,6 +15,10 @@ dev/probe*.js
 scripts/crop_shop_screenshots.py
 scripts/check_cutouts.py
 scripts/fix_*.py
+
+# Made from index.html by scripts/make_claude_page.py
+preview*.html
+dev/claude/
 
 # Left behind by the computer
 .DS_Store

@@ -42,13 +42,13 @@
 
   // The model's files, or null when they are not published with the page.
   // The model is U2-Net-P (Apache-2.0), in the copy the rembg project
-  // publishes. It runs on ONNX Runtime Web (MIT): the runtime's script comes
-  // from a public library host, pinned to one release and checked against its
-  // hash; its engine file and the model are published with the page. The
-  // page's hosting serves text but not raw model files, so the model is
-  // published as text (base64) and turned back into bytes here.
+  // publishes. It runs on ONNX Runtime Web (MIT), release 1.17.3. The
+  // runtime's script, its engine file and the model are all kept with the
+  // page, so no outside server is needed; the script is still checked against
+  // its hash. Claude's hosting serves text but not raw model files, so the
+  // model is kept as text (base64) and turned back into bytes here.
   const MODEL = {
-    runtime: "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.17.3/dist/ort.wasm.min.js",
+    runtime: "vendor/runtime/ort.wasm.min.js",
     runtimeHash: "sha256-ZUQ16tLYI+VtWJPsU75J9t236CcJZWGq5jUBBxRwzyM=",
     wasmDir: "vendor/runtime/",
     file: "vendor/model/u2netp.onnx.txt",
