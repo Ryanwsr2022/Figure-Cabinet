@@ -594,8 +594,8 @@ body {
 .state :focus-visible { outline-color: var(--case-accent); }
 .state h2 { margin: 0; font: 500 1.25rem/1.2 var(--font-display); text-wrap: balance; }
 .state p { margin: 0.5rem auto 0; max-width: 34rem; color: var(--case-muted); }
+.state-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6rem; margin-top: 1rem; }
 .state-action {
-  margin-top: 1rem;
   height: 2.5rem;
   padding: 0 1rem;
   border: 1px solid var(--case-accent);
@@ -605,6 +605,7 @@ body {
   font: 500 0.9375rem/1 var(--font-body);
   cursor: pointer;
 }
+.state-action--quiet { background: transparent; color: var(--case-accent); }
 
 /* List view */
 .table-wrap {
@@ -1018,6 +1019,7 @@ body {
 <script src="tools/plan-drawing.js"></script>
 <script src="tools/plan-panel.js"></script>
 <script src="tools/backup.js"></script>
+<script src="tools/sample-figures.js"></script>
 <script src="tools/keep-panel.js"></script>
 <script src="main.js"></script>
 </body>

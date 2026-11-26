@@ -39,11 +39,11 @@ window.SAMPLE_DATA = {
       addedAt: "2026-11-10",
     },
     "vega-pop": {
-      name: "Vega Pop Parade Figure",
+      name: "Vega, Stage Series Figure",
       character: "Vega",
       work: "Starfall Chronicle",
       brand: "Lumen Works",
-      line: "Pop Parade",
+      line: "Stage Series",
       heightMm: 175,
       status: "preordered",
       images: [],

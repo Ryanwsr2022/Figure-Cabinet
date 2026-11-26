@@ -234,7 +234,9 @@
       errorBody: "The collection stopped updating. Reload the page to try again.",
       emptyTitle: "The cabinet is empty",
       emptyOwner:
-        "Press Add figure and choose a photo. The figure is cut out of the picture and stood on the shelf.",
+        "Press Add figure and choose a photo. The figure is cut out of the picture and stood on the shelf. To bring in a collection saved from another browser, use Settings and backup below.",
+      sampleShow: "Show sample figures",
+      sampleRemove: "Remove the samples",
       emptyOther: "Nothing is on display yet.",
       noMatchTitle: "No figures match",
       noMatchBody: "Try a different search, or clear the filters.",
@@ -538,7 +540,10 @@
       errorTitle: "收藏读取中断",
       errorBody: "收藏已停止更新，请刷新页面重试。",
       emptyTitle: "展柜还是空的",
-      emptyOwner: "点击“添加手办”并选一张照片，系统会把手办从图里抠出来，摆上展柜。",
+      emptyOwner:
+        "点击“添加手办”并选一张照片，系统会把手办从图里抠出来，摆上展柜。要导入在其他浏览器保存的备份，请用下方的“设置与备份”。",
+      sampleShow: "先看看示例手办",
+      sampleRemove: "移除示例",
       emptyOther: "还没有展出任何手办。",
       noMatchTitle: "没有符合条件的手办",
       noMatchBody: "换个关键词，或清除筛选条件。",
@@ -724,6 +729,8 @@
     canStore: false, // may store pictures with the page
     currency: pick(saved.currency, CURRENCIES, ""), // the currency of the last price entered
     reveal: "", // a figure to bring into view once it is on the shelf
+    sampling: false, // the sample figures are being put in or taken out
+    trouble: "", // why the last of those did not work, in words
   };
 
   // The value estimate and the list of unfinished records as last drawn, and
@@ -944,15 +951,21 @@
     ];
   }
 
-  function statePanel(title, body, actionLabel, actionName) {
+  // What the wall shows in place of figures. Each action is [label, name];
+  // the first is the one most people want.
+  function statePanel(title, body, ...actions) {
     const panel = el("section", "state");
     panel.appendChild(el("h2", "", title));
     if (body) panel.appendChild(el("p", "", body));
-    if (actionLabel) {
-      const action = el("button", "state-action", actionLabel);
-      action.type = "button";
-      action.dataset[actionName || "clear"] = "true";
-      panel.appendChild(action);
+    if (actions.length) {
+      const row = el("div", "state-actions");
+      actions.forEach(([label, name], index) => {
+        const action = el("button", index ? "state-action state-action--quiet" : "state-action", label);
+        action.type = "button";
+        action.dataset[name] = "true";
+        row.appendChild(action);
+      });
+      panel.appendChild(row);
     }
     return panel;
   }
@@ -1235,11 +1248,27 @@
   function renderNotice() {
     const t = words();
     const lines = [];
-    if (state.loaded && state.status === "stale") lines.push(t.staleNote);
-    if (state.loaded && state.status === "error") lines.push(t.errorBody);
-    if (state.figures.some((figure) => figure.example)) lines.push(t.exampleNote);
+    if (state.trouble) lines.push(el("p", "", state.trouble));
+    if (state.loaded && state.status === "stale") lines.push(el("p", "", t.staleNote));
+    if (state.loaded && state.status === "error") lines.push(el("p", "", t.errorBody));
+    if (state.figures.some((figure) => figure.example)) {
+      const line = el("p", "", t.exampleNote + " ");
+      if (state.canEdit) {
+        const remove = el("button", "worth-link", t.sampleRemove);
+        remove.type = "button";
+        remove.dataset.unsample = "true";
+        line.appendChild(remove);
+      }
+      lines.push(line);
+    }
+    // The line with the button is kept while the keyboard is on it.
+    const held = dom.notice.contains(document.activeElement);
     dom.notice.hidden = lines.length === 0;
-    dom.notice.replaceChildren(...lines.map((line) => el("p", "", line)));
+    dom.notice.replaceChildren(...lines);
+    if (held) {
+      const again = dom.notice.querySelector("button");
+      if (again) again.focus({ preventScroll: true });
+    }
   }
 
   function renderWall(stats, arranged) {
@@ -1259,13 +1288,13 @@
     if (!state.figures.length) {
       dom.wall.replaceChildren(
         state.canEdit
-          ? statePanel(t.emptyTitle, t.emptyOwner, t.addFirst, "add")
+          ? statePanel(t.emptyTitle, t.emptyOwner, [t.addFirst, "add"], [t.sampleShow, "samples"])
           : statePanel(t.emptyTitle, t.emptyOther)
       );
       return;
     }
     if (!arranged.total) {
-      dom.wall.replaceChildren(statePanel(t.noMatchTitle, t.noMatchBody, t.clear));
+      dom.wall.replaceChildren(statePanel(t.noMatchTitle, t.noMatchBody, [t.clear, "clear"]));
       return;
     }
     if (state.view === "list") {
@@ -1306,9 +1335,7 @@
     const tallestMm = stats.tallest ? stats.tallest.heightMm : DEFAULT_MM;
     dom.app.style.setProperty("--max-mm", String(Math.max(tallestMm, MIN_SCALE_MM)));
     dom.add.hidden = !(state.canEdit && state.loaded);
-    dom.plan.hidden = !(
-      state.loaded && state.figures.some((figure) => !figure.example && figure.status !== "wishlist")
-    );
+    dom.plan.hidden = !(state.loaded && planPool().some((figure) => figure.status !== "wishlist"));
     dom.keep.hidden = !(state.loaded && state.canEdit);
     renderSummary(stats, arranged.total);
     renderNotice();
@@ -1339,6 +1366,13 @@
   }
 
   /* ---------- the shelf plan ---------- */
+
+  // The figures a plan is made for: the real ones, or, while the cabinet
+  // holds nothing but placeholders, those, so that the plan can be tried.
+  function planPool() {
+    const real = state.figures.filter((figure) => !figure.example);
+    return real.length ? real : state.figures;
+  }
 
   const centimetres = (mm) => Math.ceil(mm / 10); // a shelf must not come out too small
   const plain = (value) => new Intl.NumberFormat(locale(), { maximumFractionDigits: 1 }).format(value);
@@ -1456,11 +1490,8 @@
     const turn = ++plan.turn;
     const t = words();
     const choice = plan.settings;
-    const figures = state.figures.filter(
-      (figure) =>
-        !figure.example &&
-        figure.status !== "wishlist" &&
-        (choice.preorders || figure.status !== "preordered")
+    const figures = planPool().filter(
+      (figure) => figure.status !== "wishlist" && (choice.preorders || figure.status !== "preordered")
     );
     const waiting = [];
     for (const figure of figures) {
@@ -1994,6 +2025,36 @@
     });
   }
 
+  /* ---------- the sample figures ---------- */
+
+  // Puts the made-up sample figures into an empty cabinet, or takes every
+  // placeholder out again. One at a time, as the storage asks.
+  async function samples(put) {
+    if (state.sampling) return;
+    state.sampling = true;
+    state.trouble = "";
+    try {
+      if (put) {
+        for (const sample of tools.run("sample-figures", { lang: state.lang, today: today() })) {
+          await tools.run("figure-writer", {
+            action: "save",
+            id: sample.id,
+            figure: sample.figure,
+            details: sample.details,
+          });
+        }
+      } else {
+        for (const example of state.figures.filter((figure) => figure.example)) {
+          await tools.run("figure-writer", { action: "remove", id: example.id });
+        }
+      }
+    } catch (error) {
+      state.trouble = problemWords(error);
+    }
+    state.sampling = false;
+    render();
+  }
+
   /* ---------- settings and backup ---------- */
 
   // The currencies a rate can be set for: the usual ones, and any other that
@@ -2323,6 +2384,10 @@
   dom.wall.addEventListener("click", (event) => {
     if (event.target.closest("button[data-clear]")) clearFilters();
     if (event.target.closest("button[data-add]")) openEditor("");
+    if (event.target.closest("button[data-samples]")) samples(true);
+  });
+  dom.notice.addEventListener("click", (event) => {
+    if (event.target.closest("button[data-unsample]")) samples(false);
   });
   dom.add.addEventListener("click", () => openEditor(""));
   // A click on the dimmed area around the close-up closes it.

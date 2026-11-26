@@ -27,6 +27,7 @@
 <script src="tools/figure-writer.js"></script>
 <script src="tools/figure-store.js"></script>
 <script src="tools/backup.js"></script>
+<script src="tools/sample-figures.js"></script>
 <script>
 (async function () {
   "use strict";
@@ -623,6 +624,24 @@
       [[["ok", "Fine", ""]], 0, 2, null, ""]
     );
 
+    // sample-figures: made-up records that the contract accepts whole, with
+    // pictures as large as their records say
+    const sampleSet = T.run("sample-figures", { lang: "en", today: "2026-11-26" });
+    const sampleDocs = sampleSet.map((sample) => C.figureDoc(sample.figure));
+    check(
+      "samples: six placeholders, each with a name, a height, a work, a character, a brand and a cutout",
+      [sampleSet.length, sampleDocs.every((doc) => doc && doc.example === true && doc.heightMm > 0 && doc.work && doc.character && doc.brand && doc.images[0].role === "cutout" && /^samples\/[a-z]+\.svg$/.test(doc.images[0].src)), T.run("detail-checker", { figures: sampleSet.map((sample) => C.normalizeFigure(sample.id, Object.assign({}, sample.figure, { example: false }))) })],
+      [6, true, []]
+    );
+    check("samples: named in Chinese when asked", T.run("sample-figures", { lang: "zh" }).map((sample) => sample.figure.work).filter((work, index, all) => all.indexOf(work) === index), ["发条歌剧", "星坠纪事"]);
+    check("samples: one shows a price paid", sampleSet.filter((sample) => C.detailsDoc(sample.details)).map((sample) => [sample.id, C.detailsDoc(sample.details).pricePaid]), [["sample-aurora", { amount: 16800, currency: "JPY" }]]);
+    const sampleSizes = [];
+    for (const doc of sampleDocs) {
+      const drawn = await T.run("photo-processor", { action: "load", url: doc.images[0].src });
+      sampleSizes.push([drawn.width, drawn.height].join("x") === [doc.images[0].w, doc.images[0].h].join("x"));
+    }
+    check("samples: each drawing is the size its record says", sampleSizes, [true, true, true, true, true, true]);
+
     // the storage switch
     const S = window.FigureStorage;
     check("inside Claude: the place, and where a stored picture is shown", [S.kind(), S.pictureUrl("abc12345"), T.run("storage", {})], ["claude", "/_blob/abc12345", { kind: "claude" }]);
@@ -681,7 +700,7 @@
     check(
       "tool list",
       T.list().map((tool) => tool.name),
-      ["background-remover", "backup", "browser-storage", "detail-checker", "figure-sizer", "figure-store", "figure-writer", "gallery-wall", "media-store", "photo-processor", "shared-contract", "shelf-planner", "stats-engine", "storage", "value-estimator"]
+      ["background-remover", "backup", "browser-storage", "detail-checker", "figure-sizer", "figure-store", "figure-writer", "gallery-wall", "media-store", "photo-processor", "sample-figures", "shared-contract", "shelf-planner", "stats-engine", "storage", "value-estimator"]
     );
     throws("duplicate tool", () => T.register({ name: "stats-engine", run() {} }));
     throws("unknown tool", () => T.run("nope", {}));
