@@ -34,6 +34,8 @@ New to this, or no Python on your computer yet? Follow the [step-by-step setup](
 
 3. Open <http://localhost:8000/> in a current Chrome, Edge, Firefox or Safari.
 
+On Windows with Python installed, double-clicking `start-windows.bat` does steps 2 and 3 for you.
+
 The cabinet starts empty. Press **Show sample figures** to look around, or **Add figure** to start your own.
 
 Opening `index.html` by double-clicking it is not enough: a page opened straight from a file may not read the cutout model, so cutouts would fall back to colour alone, which only works on a plain backdrop.
@@ -74,6 +76,10 @@ If your computer has no Microsoft Store, download the same installer from <https
 ### Step 3. Start the page
 
 **On Windows**
+
+The quick way is to open the cabinet folder and double-click `start-windows.bat` (Windows may show it as just `start-windows`). It starts the page and opens it in your default browser, so you can skip the rest of this step and Step 4. Windows may warn you first, because the file came from the internet: press **Run**, or **More info** and then **Run anyway**. If the black window says that Python is not ready, do Step 2 and try again.
+
+To start the page by hand instead:
 
 1. Open the cabinet folder, so that you can see `index.html`.
 2. Click the address bar at the top of the folder window, the bar that shows where the folder is. The text in it becomes highlighted. Type `cmd` and press Enter. A black window opens. This is the terminal, where commands are typed.
@@ -202,6 +208,8 @@ Figure Cabinet is under the [MIT License](LICENSE). The bundled model, runtime a
 
 3. 用较新的 Chrome、Edge、Firefox 或 Safari 打开 <http://localhost:8000/>。
 
+在装好 Python 的 Windows 上，双击 `start-windows.bat` 就能替你完成第 2、3 步。
+
 展柜一开始是空的。点“先看看示例手办”随便逛逛，或者点“添加手办”开始摆自己的收藏。
 
 直接双击打开 `index.html` 是不够的：从文件直接打开的页面可能读不到抠图模型，抠图就只能单靠颜色，而那只对纯色背景有效。
@@ -242,6 +250,10 @@ Figure Cabinet is under the [MIT License](LICENSE). The bundled model, runtime a
 #### 第 3 步：启动页面
 
 **Windows**
+
+最省事的办法：打开手办柜文件夹，双击 `start-windows.bat`（Windows 上可能只显示成 `start-windows`）。它会启动页面，并用默认浏览器打开，这一步剩下的内容和第 4 步都可以跳过。因为这个文件是从网上下载的，Windows 可能会先弹出警告：点“运行”，或者点“更多信息”再点“仍要运行”。如果黑色窗口提示 Python 还没准备好，先做第 2 步，再试一次。
+
+也可以自己动手启动：
 
 1. 打开手办柜文件夹，要能看到 `index.html`。
 2. 点一下文件夹窗口顶部的地址栏，也就是显示文件夹位置的那一栏，里面的文字会被选中。输入 `cmd`，按回车。这时会弹出一个黑色窗口，它就是“终端”，用来输入命令。
